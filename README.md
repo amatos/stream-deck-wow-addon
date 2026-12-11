@@ -188,7 +188,7 @@ Then, in the Stream Deck app, drag **WoW Bars → WoW Slot** onto a key and choo
 
 #### Filling a Stream Deck XL profile
 
-Instead of setting up 32 keys by hand, `tools/fill-profile.py` can fill a profile page for you. It lays out bar 1 buttons 1–12, then bar 2 buttons 1–12, then bar 3 buttons 1–8. Quit the Stream Deck app first, because it rewrites profiles while running:
+Instead of setting up 32 keys by hand, `tools/fill-profile.py` can fill a profile for you. Page 1 holds bars 2 and 3, page 2 holds bars 4 and 5, and the two bottom-right keys on each page go to the previous and next page. It adds a second page if the profile has only one. Quit the Stream Deck app first, because it rewrites profiles while running:
 
 ```bash
 python3 -I tools/fill-profile.py ~/Library/Application\ Support/com.elgato.StreamDeck/ProfilesV3/<profile>.sdProfile
