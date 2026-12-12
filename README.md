@@ -282,6 +282,14 @@ The addon draws the strip at the top-left of the WoW window and binds the keys o
 
 Bars use keypad keys 1–9, 0, `/` and `*`, with Ctrl+Shift for bar 1, Ctrl for bar 2, Shift for bar 3, no modifier for bar 4 and Command for bar 5. Alt is never used because it's WoW's self-cast modifier. The full table is in [docs/strip-format.md §9](docs/strip-format.md#9-keybinds).
 
+### If the helper can't find the strip
+
+The helper window says why it can't read the strip. Most often the cause is display scaling. The strip uses 1 px blocks, so the helper must capture WoW's pixels one for one:
+
+- Set WoW's render scale to 100%.
+- Run the display at its native resolution, not a scaled HiDPI mode. For example, a display set to "looks like 3840 × 2160" on an 8K panel stretches WoW's output 2×. The stretch blurs the blocks together, and the helper can't find the strip.
+- Check that the strip is shown (`/sdb show`) and inside the window (`/sdb pos 0 0`).
+
 Any change to the strip layout must update [docs/strip-format.md](docs/strip-format.md), bump its version, and change both `Encoding.lua` and `StripKit`, then regenerate the fixture.
 
 ## Windows port (`windows-helper` branch)

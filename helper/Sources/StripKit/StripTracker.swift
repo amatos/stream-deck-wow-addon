@@ -42,12 +42,15 @@ public final class StripTracker {
         }
         guard now - lastSearchTime >= searchInterval else { return false }
         lastSearchTime = now
-        if let (g, f) = StripDecoder.locate(img) {
+        switch StripDecoder.search(img) {
+        case .success(let (g, f)):
             geometry = g
             return accept(f, now: now)
+        case .failure(let failure):
+            lastFailure = failure
+            geometry = nil
+            return false
         }
-        geometry = nil
-        return false
     }
 
     private func accept(_ new: StripFrame, now: Double) -> Bool {
