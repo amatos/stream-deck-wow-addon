@@ -12,9 +12,10 @@ The addon draws a small grid of solid-colour blocks (the **data grid**) and, dir
 
 - **Pixel-perfect frame.** The strip's root frame ignores parent scale and sets its scale to `768 / physicalScreenHeight`, so 1 UI unit = 1 physical pixel of WoW's render output.
 - **Block size `B` = 1 px.** This needs WoW's render output captured 1:1 (render scale 100%); scaling would blur neighbouring blocks together.
+- **Size multiplier `n`** (setting, 1–4, default 1). The root frame's scale is multiplied by `n`, so each strip pixel covers `n` × `n` physical pixels: blocks, padding and the count area all grow together, and the font is drawn at `7n` px. Every distance in this document is in strip pixels. The layout and symbols don't change, so `n` needs no format version: the helper measures the block pitch from the marker and scales the count area by it. `n` > 1 is meant for displays that macOS scales (HiDPI), where WoW's output is stretched before capture and 1 px blocks blur together. Not yet verified in game.
 - **Padding.** A 2 px black border surrounds the whole strip, so window edges and rounded corners never blend into the outermost blocks.
 - **Grid width `W` = 48 blocks** (48 px). Blocks are laid out row-major from the top-left; the grid is `ceil(N / W)` rows tall, where `N` is the symbol count (§4). Unused trailing blocks in the last row are black.
-- **Anchor.** Top-left of the WoW window by default, offset (0, 0) to the outside of the padding. The position is a saved setting; the helper does not assume it and finds the strip by searching for the marker (§3.1).
+- **Anchor.** Top-left of the WoW window by default, offset (0, 0) to the outside of the padding. The position is a saved setting in whole physical pixels, set with `/sdb pos` or by dragging the strip in Edit Mode; the helper does not assume it and finds the strip by searching for the marker (§3.1).
 - **Sampling.** The helper reads each block's single pixel. (For blocks of 2 px or more it averages the central 2×2 pixels; the decoder measures the block pitch from the marker.)
 
 ## 3. Symbols

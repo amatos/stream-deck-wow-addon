@@ -17,13 +17,16 @@ read_globals = {
   "C_SpellActivationOverlay",
   "ClearOverrideBindings",
   "CreateFrame",
+  "CreateSettingsButtonInitializer",
   "GetFileIDFromPath",
   "GetPhysicalScreenSize",
   "GetTime",
   "InCombatLockdown",
   "IsSpellOverlayed",
+  "MinimalSliderWithSteppersMixin",
   "SetOverrideBinding",
   "SetOverrideBindingClick",
+  "Settings",
   "UIParent",
   "issecretvalue",
   "strsplit",
@@ -31,3 +34,6 @@ read_globals = {
 }
 
 files["spec/"] = { std = "+busted" }
+
+-- Vendored, unmodified third-party code (its license forbids changes).
+exclude_files = { "StreamDeckBars/Libs/" }

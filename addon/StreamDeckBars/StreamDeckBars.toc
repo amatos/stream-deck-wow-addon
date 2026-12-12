@@ -7,9 +7,14 @@
 ## X-License: BSD-2-Clause
 ## SavedVariables: StreamDeckBarsDB
 
+Libs\LibEditMode\namespaced.lua
+Libs\LibEditMode\embed.xml
+
 Encoding.lua
 Layout.lua
 State.lua
 Bindings.lua
 Strip.lua
+Options.lua
+EditMode.lua
 Core.lua

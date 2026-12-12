@@ -6,6 +6,9 @@ ns.Strip = Strip
 
 local E -- ns.Encoding, resolved in create()
 
+Strip.MAX_SIZE = 4 -- largest size multiplier
+Strip.size = 1     -- physical pixels per strip pixel
+
 -- Scale that makes 1 UI unit equal 1 physical pixel.
 function Strip.pixelScale()
   local _, height = GetPhysicalScreenSize()
@@ -30,13 +33,15 @@ local function newText(root, x, y)
   return fs
 end
 
--- Creates the strip frame. position = { x = px, y = px } from the window's top-left.
-function Strip.create(position)
+-- Creates the strip frame. settings = { x = px, y = px, size = n }: x and y in physical
+-- pixels from the window's top-left, n the size multiplier.
+function Strip.create(settings)
   E = ns.Encoding
   local root = CreateFrame("Frame", "StreamDeckBarsStrip", UIParent)
   root:SetIgnoreParentScale(true)
   root:SetFrameStrata("TOOLTIP")
   root:SetFrameLevel(10000)
+  root:SetClampedToScreen(true)
 
   -- Everything sits inside a black padding border (docs/strip-format.md §2).
   local pad = E.PADDING
@@ -66,22 +71,43 @@ function Strip.create(position)
   Strip.width = 2 * pad + math.max(gridW, E.COUNT_AREA_WIDTH)
   Strip.countCells = 0
 
+  Strip.size = settings and settings.size or 1
   Strip.applyScale()
-  Strip.setPosition(position)
+  Strip.setPosition(settings)
   Strip.setCountLines(0)
   return root
 end
 
+-- Each strip pixel covers `size` x `size` physical pixels.
 function Strip.applyScale()
-  Strip.root:SetScale(Strip.pixelScale())
+  Strip.root:SetScale(Strip.pixelScale() * Strip.size)
 end
 
+-- Sets the size multiplier and keeps the top-left corner at the same physical pixel.
+function Strip.setSize(size, position)
+  Strip.size = size
+  Strip.applyScale()
+  Strip.setPosition(position)
+end
+
+-- position = { x = px, y = px } in physical pixels from the window's top-left.
 function Strip.setPosition(position)
   local x, y = 0, 0
   if position then x, y = position.x or 0, position.y or 0 end
   Strip.root:ClearAllPoints()
-  Strip.root:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, -y)
+  Strip.root:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x / Strip.size, -y / Strip.size)
   Strip.setCountLines(Strip.countCells or 0)
+end
+
+-- The strip's current top-left, for example after a drag, in physical pixels from the
+-- window's top-left, rounded to whole pixels so blocks stay pixel-exact.
+function Strip.pixelPosition()
+  local _, height = GetPhysicalScreenSize()
+  local size = Strip.size
+  return {
+    x = math.floor(Strip.root:GetLeft() * size + 0.5),
+    y = math.floor(height - Strip.root:GetTop() * size + 0.5),
+  }
 end
 
 -- Sizes the strip for the reference line plus `cells` count cells.

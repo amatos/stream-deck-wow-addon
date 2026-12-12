@@ -48,6 +48,10 @@ function mock.frame(name)
   function f:SetFrameStrata(s) self.strata = s end
   function f:SetFrameLevel(l) self.level = l end
   function f:SetScale(s) self.scale = s end
+  function f:SetClampedToScreen(v) self.clamped = v end
+  -- Edges in the frame's own units from the screen's bottom-left; tests set left and top.
+  function f:GetLeft() return self.left end
+  function f:GetTop() return self.top end
   function f:RegisterEvent(e) self.events[e] = true end
   function f:SetScript(k, fn) self.scripts[k] = fn end
   function f:CreateTexture()
@@ -148,11 +152,77 @@ function mock.install(opts)
     env.printed[#env.printed + 1] = table.concat(parts, " ")
   end
   _G.StreamDeckBarsDB = nil
+  mock.installSettings(env)
 
   for _, prefix in ipairs({ "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton" }) do
     for i = 1, 12 do _G[prefix .. i] = nil end
   end
   return env
+end
+
+-- Fake of Blizzard's Settings API. Records what the addon registers in env.settings.
+function mock.installSettings(env)
+  local s = { settings = {}, controls = {}, initializers = {} }
+  env.settings = s
+
+  local function setting(variable, key, tbl, varType, name, default)
+    local obj = { variable = variable, key = key, tbl = tbl, varType = varType, name = name, default = default }
+    function obj:SetValueChangedCallback(fn) self.onChange = fn end
+    -- Like the real setting: writes the table, then calls back.
+    function obj:SetValue(v)
+      self.tbl[self.key] = v
+      self.onChange(self, v)
+    end
+    s.settings[key] = obj
+    return obj
+  end
+
+  _G.Settings = {
+    VarType = { Boolean = "boolean", Number = "number", String = "string" },
+    RegisterVerticalLayoutCategory = function(name)
+      local category = { name = name }
+      function category:GetID() return "category:" .. name end
+      local layout = {}
+      function layout:AddInitializer(i) s.initializers[#s.initializers + 1] = i end
+      s.category = category
+      return category, layout
+    end,
+    RegisterAddOnSetting = function(_, ...) return setting(...) end,
+    CreateCheckbox = function(_, obj, tooltip) s.controls[obj.key] = { kind = "checkbox", tooltip = tooltip } end,
+    CreateSliderOptions = function(min, max, step)
+      local o = { min = min, max = max, step = step }
+      function o:SetLabelFormatter(_, fn) self.format = fn end
+      return o
+    end,
+    CreateSlider = function(_, obj, options, tooltip)
+      s.controls[obj.key] = { kind = "slider", options = options, tooltip = tooltip }
+    end,
+    CreateDropdown = function(_, obj, options, tooltip)
+      s.controls[obj.key] = { kind = "dropdown", options = options, tooltip = tooltip }
+    end,
+    CreateControlTextContainer = function()
+      local c = { data = {} }
+      function c:Add(value, label) self.data[#self.data + 1] = { value = value, label = label } end
+      function c:GetData() return self.data end
+      return c
+    end,
+    RegisterAddOnCategory = function(category) s.registered = category end,
+    OpenToCategory = function(id) s.opened = id end,
+  }
+  _G.MinimalSliderWithSteppersMixin = { Label = { Right = "right" } }
+  _G.CreateSettingsButtonInitializer = function(name, text, onClick, tooltip, search)
+    return { name = name, text = text, onClick = onClick, tooltip = tooltip, search = search }
+  end
+end
+
+-- Fake of LibEditMode's API surface the addon uses.
+function mock.libEditMode()
+  local lib = { SettingType = { Slider = "slider" }, frames = {}, settings = {} }
+  function lib:AddFrame(frame, callback, default, name)
+    self.frames[frame] = { callback = callback, default = default, name = name }
+  end
+  function lib:AddFrameSettings(frame, settings) self.settings[frame] = settings end
+  return lib
 end
 
 -- Creates a button global with a given action slot.

@@ -6,7 +6,8 @@ describe("Core", function()
 
   before_each(function()
     env = mock.install()
-    ns = helpers.load({}, "Encoding", "Layout", "State", "Bindings", "Strip", "Core")
+    ns = helpers.load({ LibEditMode = mock.libEditMode() },
+      "Encoding", "Layout", "State", "Bindings", "Strip", "Options", "EditMode", "Core")
     Core = ns.Core
   end)
 
@@ -57,6 +58,18 @@ describe("Core", function()
       login()
       assert.equal("bartender", ns.Layout.current.name)
       assert.equal("BT4Button1", env.bindings["CTRL-SHIFT-NUMPAD1"].click)
+    end)
+
+    it("registers the settings page and Edit Mode", function()
+      login()
+      assert.equal("Stream Deck Bars", env.settings.registered.name)
+      assert.is_not_nil(ns.LibEditMode.frames[ns.Strip.root])
+    end)
+
+    it("honours a saved size", function()
+      _G.StreamDeckBarsDB = { size = 2 }
+      login()
+      assert.equal(2 * 768 / 1440, ns.Strip.root.scale)
     end)
 
     it("honours a saved hidden state", function()
@@ -159,13 +172,38 @@ describe("Core", function()
 
     it("prints status by default", function()
       Core.slash("")
-      assert.matches("blizzard bars, strip shown at %(0, 0%) px, keybinds applied", env.printed[#env.printed])
+      assert.matches("blizzard bars, strip shown at %(0, 0%) px, size 1x, keybinds applied", env.printed[#env.printed])
     end)
 
     it("moves the strip", function()
       Core.slash("pos 30 40")
       assert.equal(30, StreamDeckBarsDB.x)
       assert.same({ "TOPLEFT", UIParent, "TOPLEFT", 30, -40 }, ns.Strip.root.points[1])
+    end)
+
+    it("resizes the strip and keeps its physical position", function()
+      Core.slash("pos 30 40")
+      Core.slash("size 2")
+      assert.equal(2, StreamDeckBarsDB.size)
+      assert.equal(2 * 768 / 1440, ns.Strip.root.scale)
+      assert.same({ "TOPLEFT", UIParent, "TOPLEFT", 15, -20 }, ns.Strip.root.points[1])
+      assert.matches("size 2x", env.printed[#env.printed])
+    end)
+
+    it("clamps the size to whole numbers from 1 to 4", function()
+      Core.slash("size 9")
+      assert.equal(4, StreamDeckBarsDB.size)
+      Core.slash("size 0")
+      assert.equal(1, StreamDeckBarsDB.size)
+      Core.setSize(2.4)
+      assert.equal(2, StreamDeckBarsDB.size)
+    end)
+
+    it("opens the settings page", function()
+      local printed = #env.printed
+      Core.slash("config")
+      assert.equal("category:Stream Deck Bars", env.settings.opened)
+      assert.equal(printed, #env.printed)
     end)
 
     it("hides and shows", function()
