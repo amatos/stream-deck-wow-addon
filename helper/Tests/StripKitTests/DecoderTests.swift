@@ -161,5 +161,20 @@ import Testing
         #expect(g == StripGeometry(originX: 0, originY: 0, pitch: 4))
         #expect(StripDecoder.decodeGrid(img, g) == .failure(.badVersion(1)))
         #expect(StripDecoder.locate(img) == nil)
+        #expect(throws: StripDecoder.Failure.badVersion(1)) { try StripDecoder.search(img).get() }
+    }
+
+    @Test func searchReportsAMissingMarker() {
+        #expect(throws: StripDecoder.Failure.noMarker) {
+            try StripDecoder.search(RGBImage(width: 100, height: 50)).get()
+        }
+    }
+
+    @Test func searchReportsABadChecksum() {
+        var symbols = StripFrame.sample().symbols
+        symbols[100] ^= 3
+        #expect(throws: StripDecoder.Failure.badChecksum) {
+            try StripDecoder.search(Render.image(symbols: symbols)).get()
+        }
     }
 }

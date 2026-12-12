@@ -144,6 +144,7 @@ public enum StripDecoder {
     // MARK: Decoding
 
     public enum Failure: Error, Equatable {
+        case noMarker  // no marker anywhere in the image
         case offImage
         case badMarker
         case badVersion(Int)
@@ -182,11 +183,21 @@ public enum StripDecoder {
         }
     }
 
+    /// Searches the whole image and returns the first candidate that decodes. When none
+    /// decodes, returns `.noMarker` if there was no candidate, otherwise the first one's failure.
+    public static func search<P: PixelSource>(_ img: P) -> Result<(StripGeometry, StripFrame), Failure> {
+        var firstFailure = Failure.noMarker
+        for (i, g) in candidates(in: img).enumerated() {
+            switch decode(img, g) {
+            case .success(let frame): return .success((g, frame))
+            case .failure(let failure): if i == 0 { firstFailure = failure }
+            }
+        }
+        return .failure(firstFailure)
+    }
+
     /// Searches the whole image and returns the first candidate that decodes.
     public static func locate<P: PixelSource>(_ img: P) -> (StripGeometry, StripFrame)? {
-        for g in candidates(in: img) {
-            if case .success(let frame) = decode(img, g) { return (g, frame) }
-        }
-        return nil
+        try? search(img).get()
     }
 }

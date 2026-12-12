@@ -72,6 +72,16 @@ import Testing
         t.process(RGBImage(width: 400, height: 160), now: 1)
         #expect(t.geometry == nil)
         #expect(t.frame != nil)
+        #expect(t.lastFailure == .noMarker)
+    }
+
+    @Test func recordsWhyTheFirstSearchFailed() {
+        let t = StripTracker()
+        t.process(RGBImage(width: 400, height: 160), now: 0)
+        #expect(t.status(at: 0) == .searching)
+        #expect(t.lastFailure == .noMarker)
+        t.process(image(.sample()), now: 1)
+        #expect(t.lastFailure == nil)
     }
 
     @Test func keepsTheLastCountWhenUnreadable() {

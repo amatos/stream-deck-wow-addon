@@ -140,7 +140,20 @@ struct MainView: View {
 
     private var stripText: String {
         switch model.snapshot.status {
-        case .searching: return "Strip not found yet (is the addon loaded and the strip shown?)"
+        case .searching:
+            switch model.snapshot.lastFailure {
+            case nil: return "Strip not found yet (is the addon loaded and the strip shown?)"
+            case .noMarker:
+                return "Strip not found: no marker in the window. Is the strip shown, and is the display "
+                    + "at its native resolution rather than a scaled (HiDPI) mode?"
+            case .badChecksum, .badMarker:
+                return "Strip found but unreadable. Check that render scale is 100% and the display "
+                    + "is at its native resolution rather than a scaled (HiDPI) mode."
+            case .offImage: return "Strip found but cut off by the window edge. Move it with /sdb pos."
+            case .badVersion(let v):
+                return "Strip is format version \(v), but this helper reads version \(Spec.version). "
+                    + "Update the addon or the helper."
+            }
         case .stale: return "Strip lost — no good frame for a few seconds"
         case .connected:
             guard let g = model.snapshot.geometry else { return "Strip connected" }
