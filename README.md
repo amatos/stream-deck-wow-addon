@@ -23,6 +23,7 @@ WoW addons cannot talk to other programs, so data moves through the screen and t
 | Path                                                                                          | What it is                                                                                                                       |
 | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | [`addon/StreamDeckBars/`](addon/StreamDeckBars)                                               | The WoW addon (Lua).                                                                                                             |
+| [`addon/StreamDeckBars/Libs/LibEditMode/`](addon/StreamDeckBars/Libs/LibEditMode)            | Bundled, unmodified [LibEditMode](https://github.com/p3lim-wow/LibEditMode). It puts the strip in Blizzard's Edit Mode. See [CREDITS.md](CREDITS.md).   |
 | [`addon/spec/`](addon/spec)                                                                   | Addon unit tests (busted), with a WoW API mock in `wowmock.lua`.                                                                 |
 | [`helper/`](helper)                                                                           | The macOS helper app (Swift package, macOS 15+).                                                                                 |
 | [`helper/scripts/bundle.sh`](helper/scripts/bundle.sh)                                        | Builds and signs `WoW Bars Helper.app`.                                                                                          |
@@ -33,6 +34,7 @@ WoW addons cannot talk to other programs, so data moves through the screen and t
 | [`docs/deck-protocol.md`](docs/deck-protocol.md)                                              | Spec of the helper ↔ plugin WebSocket protocol.                                                                                  |
 | [`tools/`](tools)                                                                             | Scripts that generate the icons, test fixtures and Stream Deck profiles.                                                         |
 | [`.github/`](.github)                                                                         | CI workflow (`workflows/ci.yml`) and Dependabot config.                                                                          |
+| [`CREDITS.md`](CREDITS.md)                                                                    | Third-party code used by the addon, helper and plugin, and what each is used for.                                                |
 | [`Makefile`](Makefile)                                                                        | Entry point for building, testing and installing everything.                                                                     |
 | [`WoWBarsHelper.xcodeproj`](WoWBarsHelper.xcodeproj)                                          | Xcode wrapper that builds the helper app through `make` (see [Xcode](#building-from-xcode)).                                     |
 
@@ -46,7 +48,10 @@ WoW addons cannot talk to other programs, so data moves through the screen and t
 | `State.lua`          | Reads action-bar state from the WoW API, coping with "secret" values that WoW hides during combat.                          |
 | `Bindings.lua`       | Applies the override keybinds.                                                                                              |
 | `Strip.lua`          | Draws the pixel-exact data grid and the count digits.                                                                       |
+| `Options.lua`        | The addon's page in Options > AddOns (Blizzard's Settings API).                                                             |
+| `EditMode.lua`       | Puts the strip in Blizzard's Edit Mode through LibEditMode, so it can be dragged and resized.                               |
 | `Core.lua`           | Events, the redraw loop (at most 20/s, plus a 1 s heartbeat) and the `/sdb` slash command.                                  |
+| `Libs/LibEditMode/`  | Bundled LibEditMode. See [CREDITS.md](CREDITS.md).                                                                          |
 
 ### Helper — `helper/Sources/`
 
@@ -269,12 +274,23 @@ GitHub Actions runs all of these on every push to `main` and every pull request 
 
 ## Using it in game
 
-The addon draws the strip at the top-left of the WoW window and binds the keys on login. Use `/sdb` to control it:
+The addon draws the strip at the top-left of the WoW window and binds the keys on login.
+
+You don't need slash commands to set it up:
+
+- **Settings page.** Open Options > AddOns > Stream Deck Bars, or type `/sdb config`. It has the strip's visibility, its size, the action-bar layout and a button that reapplies the keybinds.
+- **Edit Mode.** Open Blizzard's Edit Mode and drag the strip, labelled "Stream Deck Bars strip", where you want it. Click it to open its dialog, which has a size slider and a reset-position button. The position is saved for all Edit Mode layouts.
+
+**Size** draws each strip pixel as a square of 1–4 screen pixels. Keep it at 1 on a display at its native resolution. If macOS scales the display (a HiDPI mode), it blurs a size-1 strip, and a larger size may let the helper read it.
+
+The same settings are also available as `/sdb` commands:
 
 | Command                                 | Effect                                                                       |
 | --------------------------------------- | ---------------------------------------------------------------------------- |
-| `/sdb` or `/sdb status`                 | Shows the layout, strip position, keybind state and sequence number.         |
+| `/sdb` or `/sdb status`                 | Shows the layout, strip position and size, keybind state and sequence.      |
+| `/sdb config`                           | Opens the settings page.                                                     |
 | `/sdb pos <x> <y>`                      | Moves the strip, in pixels from the window's top-left.                       |
+| `/sdb size <1-4>`                       | Sets the strip size: screen pixels per strip pixel.                          |
 | `/sdb show`, `/sdb hide`                | Shows or hides the strip.                                                    |
 | `/sdb bind`                             | Reapplies the keybinds. Changes made in combat are applied when combat ends. |
 | `/sdb keys`                             | Lists every bar/button keybind.                                              |
@@ -301,4 +317,9 @@ The `windows-helper` branch ports the macOS helper app to Windows 11. It also ch
 
 ## License
 
-BSD 2-Clause. See [LICENSE](LICENSE). CascLib is MIT-licensed. See [helper/Vendor/CascLib/LICENSE](helper/Vendor/CascLib/LICENSE).
+BSD 2-Clause. See [LICENSE](LICENSE). This covers our own code only.
+
+The bundled third-party code keeps its own license. [CREDITS.md](CREDITS.md) lists each part, what it's used for and where its license is:
+
+- [LibEditMode](https://github.com/p3lim-wow/LibEditMode) by p3lim, in the addon, puts the strip in Edit Mode. It is under its own license, which allows only unmodified copies: [LICENSE.txt](addon/StreamDeckBars/Libs/LibEditMode/LICENSE.txt).
+- [CascLib](https://github.com/ladislav-zezula/CascLib) by Ladislav Zezula, in the helper, reads icons from the game files. It is MIT-licensed: [LICENSE](helper/Vendor/CascLib/LICENSE).

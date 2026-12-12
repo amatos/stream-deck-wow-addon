@@ -109,6 +109,38 @@ describe("Strip", function()
     assert.is_true(Strip.root.shown)
   end)
 
+  describe("size", function()
+    it("multiplies the pixel scale", function()
+      local root = Strip.create({ size = 3 })
+      assert.equal(1.5, root.scale)
+    end)
+
+    it("keeps the top-left at the same physical pixel", function()
+      local root = Strip.create({ x = 10, y = 20 })
+      Strip.setSize(2, { x = 10, y = 20 })
+      assert.equal(1, root.scale)
+      assert.same({ "TOPLEFT", UIParent, "TOPLEFT", 5, -10 }, root.points[1])
+    end)
+
+    it("survives a rescale", function()
+      Strip.create({ size = 2 })
+      env.physicalHeight = 768
+      Strip.applyScale()
+      assert.equal(2, Strip.root.scale)
+    end)
+  end)
+
+  it("clamps the strip to the screen", function()
+    assert.is_true(Strip.create({}).clamped)
+  end)
+
+  it("reports its position in whole physical pixels", function()
+    local root = Strip.create({ size = 2 })
+    -- 1536 px tall screen = 768 strip pixels at size 2.
+    root.left, root.top = 5.3, 768 - 10.2
+    assert.same({ x = 11, y = 20 }, Strip.pixelPosition())
+  end)
+
   it("reapplies scale", function()
     Strip.create({})
     env.physicalHeight = 768

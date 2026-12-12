@@ -14,7 +14,7 @@ Core.lastSignature = nil
 Core.bindingsApplied = false
 Core.bindingsPending = false
 
-local DEFAULTS = { x = 0, y = 0, shown = true, layout = "auto" }
+local DEFAULTS = { x = 0, y = 0, shown = true, layout = "auto", size = 1 }
 
 function Core.db()
   StreamDeckBarsDB = StreamDeckBarsDB or {}
@@ -42,6 +42,34 @@ function Core.applyBindings()
   else
     Core.bindingsPending = true
   end
+end
+
+-- Setters shared by the slash command, the settings panel and Edit Mode.
+
+-- position = { x = px, y = px } in physical pixels from the window's top-left.
+function Core.setPosition(position)
+  local db = Core.db()
+  db.x, db.y = position.x, position.y
+  ns.Strip.setPosition(db)
+end
+
+function Core.setShown(shown)
+  local db = Core.db()
+  db.shown = shown
+  ns.Strip.setShown(shown)
+end
+
+-- Clamps to a whole number from 1 to Strip.MAX_SIZE.
+function Core.setSize(size)
+  local db = Core.db()
+  db.size = math.max(1, math.min(ns.Strip.MAX_SIZE, math.floor(size + 0.5)))
+  ns.Strip.setSize(db.size, db)
+end
+
+function Core.setLayout(layout)
+  Core.db().layout = layout
+  ns.Layout.use(layout)
+  Core.applyBindings()
 end
 
 -- One redraw check. `now` is GetTime(). Returns true when the strip was redrawn.
@@ -73,39 +101,39 @@ end
 function Core.status()
   local db = Core.db()
   return string.format(
-    "%s: %s bars, strip %s at (%d, %d) px, keybinds %s, sequence %d",
+    "%s: %s bars, strip %s at (%d, %d) px, size %dx, keybinds %s, sequence %d",
     addonName,
     ns.Layout.current.name,
     db.shown and "shown" or "hidden",
-    db.x, db.y,
+    db.x, db.y, db.size,
     Core.bindingsPending and "pending (in combat)" or (Core.bindingsApplied and "applied" or "not applied"),
     Core.sequence
   )
 end
 
 function Core.slash(msg)
-  local db = Core.db()
   local cmd, a, b = strsplit(" ", strtrim(msg or ""))
   cmd = (cmd or ""):lower()
   if cmd == "pos" and tonumber(a) and tonumber(b) then
-    db.x, db.y = tonumber(a), tonumber(b)
-    ns.Strip.setPosition(db)
+    Core.setPosition({ x = tonumber(a), y = tonumber(b) })
   elseif cmd == "show" or cmd == "hide" then
-    db.shown = cmd == "show"
-    ns.Strip.setShown(db.shown)
+    Core.setShown(cmd == "show")
+  elseif cmd == "size" and tonumber(a) then
+    Core.setSize(tonumber(a))
   elseif cmd == "bind" then
     Core.applyBindings()
   elseif cmd == "layout" and (a == "auto" or a == "blizzard" or a == "bartender") then
-    db.layout = a
-    ns.Layout.use(a)
-    Core.applyBindings()
+    Core.setLayout(a)
+  elseif cmd == "config" then
+    ns.Options.open()
+    return
   elseif cmd == "keys" then
     for _, k in ipairs(ns.Bindings.list()) do
       print(string.format("  bar %d button %2d: %s", k.bar, k.button, k.key))
     end
     return
   elseif cmd ~= "" and cmd ~= "status" then
-    print(addonName .. ": /sdb [status | pos <x> <y> | show | hide | bind | keys | layout auto|blizzard|bartender]")
+    print(addonName .. ": /sdb [status | config | pos <x> <y> | size 1-4 | show | hide | bind | keys | layout auto|blizzard|bartender]")
     return
   end
   print(Core.status())
@@ -117,6 +145,8 @@ function Core.onEvent(_, event)
     ns.Layout.use(db.layout)
     ns.Strip.create(db)
     ns.Strip.setShown(db.shown)
+    ns.Options.register()
+    ns.EditMode.register()
     Core.applyBindings()
     Core.frame:SetScript("OnUpdate", function() Core.tick(GetTime()) end)
   elseif event == "PLAYER_REGEN_ENABLED" then
