@@ -37,8 +37,7 @@
 
             # Windows helper (helper-windows/): the core library and its tests build anywhere
             pkgs.dotnet-sdk_10
-            # CascBridge native library for the Windows helper (helper-windows/native); uses the
-            # system C++ compiler and zlib
+            # CascBridge native library for the Windows helper (helper-windows/native)
             pkgs.cmake
           ];
         in
@@ -59,12 +58,13 @@
                 '';
               }
             else
-              # NixOS and other Linux: the addon and plugin targets work; the helper's need macOS.
-              pkgs.mkShellNoCC {
-                inherit packages;
+              # NixOS and other Linux: the addon, plugin and Windows helper targets work; the macOS
+              # helper's need macOS. mkShell brings Nix's C++ compiler, which finds zlib for CascBridge.
+              pkgs.mkShell {
+                packages = packages ++ [ pkgs.zlib ];
 
                 shellHook = ''
-                  echo "note: the helper (helper-*, dist) needs macOS; addon, fixtures and plugin targets work here" >&2
+                  echo "note: the macOS helper (helper-*, dist) needs macOS; addon, fixtures, plugin and windows-helper-* targets work here" >&2
                 '';
               };
         }
