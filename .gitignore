@@ -34,3 +34,8 @@ helper/.swiftpm/
 
 # direnv
 .direnv/
+
+# Windows helper (.NET) build output
+helper-windows/**/bin/
+helper-windows/**/obj/
+helper-windows/**/TestResults/

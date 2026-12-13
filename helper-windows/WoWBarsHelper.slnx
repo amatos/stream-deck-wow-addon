@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WoWBarsHelper.Core/WoWBarsHelper.Core.csproj" />
+    <Project Path="src/WoWBarsHelper/WoWBarsHelper.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WoWBarsHelper.Core.Tests/WoWBarsHelper.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -34,6 +34,9 @@
 
             # tools/fill-profile.py
             pkgs.python3
+
+            # Windows helper (helper-windows/): the core library and its tests build anywhere
+            pkgs.dotnet-sdk_10
           ];
         in
         {
