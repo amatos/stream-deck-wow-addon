@@ -82,13 +82,20 @@ fixtures-check: fixtures
 	@git diff --exit-code -- helper/Tests/StripKitTests/Fixtures/lua-frame.json \
 		|| { echo "lua-frame.json is out of date; run make fixtures and commit it"; exit 1; }
 
-.PHONY: windows-helper-test windows-helper-build
+.PHONY: windows-helper-native windows-helper-test windows-helper-build
 
 WIN_HELPER = helper-windows
+# Extra CMake arguments, e.g. a vcpkg toolchain for zlib on Windows (see .github/workflows/ci.yml).
+WIN_HELPER_CMAKE_ARGS ?=
 WIN_HELPER_RESULTS = $(WIN_HELPER)/tests/WoWBarsHelper.Core.Tests/TestResults
 
+# Builds CascBridge (the vendored CascLib as a shared library) for CascStorage's P/Invoke calls.
+windows-helper-native:
+	cmake -S $(WIN_HELPER)/native -B $(WIN_HELPER)/native/build -DCMAKE_BUILD_TYPE=Release $(WIN_HELPER_CMAKE_ARGS)
+	cmake --build $(WIN_HELPER)/native/build --config Release
+
 # Runs the Windows helper's core tests (any OS) and enforces line coverage of WoWBarsHelper.Core.
-windows-helper-test:
+windows-helper-test: windows-helper-native
 	rm -rf $(WIN_HELPER_RESULTS)
 	dotnet test $(WIN_HELPER)/tests/WoWBarsHelper.Core.Tests --collect:"XPlat Code Coverage" --results-directory $(WIN_HELPER_RESULTS)
 	@$(call check_coverage,$$(sed -n 's/.*<coverage line-rate="\([0-9.]*\)".*/\1/p' $(WIN_HELPER_RESULTS)/*/coverage.cobertura.xml \

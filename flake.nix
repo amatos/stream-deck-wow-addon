@@ -37,6 +37,9 @@
 
             # Windows helper (helper-windows/): the core library and its tests build anywhere
             pkgs.dotnet-sdk_10
+            # CascBridge native library for the Windows helper (helper-windows/native); uses the
+            # system C++ compiler and zlib
+            pkgs.cmake
           ];
         in
         {

@@ -49,8 +49,8 @@ jobs:
 
   windows-helper:
     name: Windows helper (build, tests)
-    # The core library and its tests are cross-platform, and the WinForms app builds
-    # on Linux with EnableWindowsTargeting, so this doesn't need a Windows runner yet.
+    # The core library, its tests and CascBridge are cross-platform, and the WinForms app
+    # builds on Linux with EnableWindowsTargeting. CascBridge uses the runner's C++ compiler and zlib.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -59,6 +59,28 @@ jobs:
         run: nix develop -c make windows-helper-build
       - name: Tests and coverage gate
         run: nix develop -c make windows-helper-test
+
+  windows-helper-msvc:
+    name: Windows helper (MSVC CascBridge, tests on Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      # Static zlib links into CascBridge.dll, so there is no zlib DLL to ship.
+      - name: zlib
+        run: vcpkg install zlib:x64-windows-static-md
+      - name: Build
+        run: make windows-helper-build
+      - name: Tests and coverage gate
+        run: >-
+          make windows-helper-test
+          WIN_HELPER_CMAKE_ARGS="-DCMAKE_TOOLCHAIN_FILE=$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static-md"
 
   helper:
     name: Helper (lint, tests, app build)

@@ -19,6 +19,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- CascBridge, built by `make windows-helper-native` (CMake, helper-windows/native). -->
+  <ItemGroup>
+    <None Include="..\..\native\build\**\CascBridge.dll;..\..\native\build\**\libCascBridge.dylib;..\..\native\build\**\libCascBridge.so" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The Swift helper's fixtures, shared so both decoders are checked against the same data. -->
   <ItemGroup>
     <None Include="..\..\..\helper\Tests\StripKitTests\Fixtures\**" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />

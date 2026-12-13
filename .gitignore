@@ -39,3 +39,4 @@ helper/.swiftpm/
 helper-windows/**/bin/
 helper-windows/**/obj/
 helper-windows/**/TestResults/
+helper-windows/native/build/
