@@ -18,6 +18,16 @@ WoW addons cannot talk to other programs, so data moves through the screen and t
 2. The **helper** captures the WoW window with ScreenCaptureKit, finds and decodes the strip, extracts the button icons from the local WoW install, and draws a 144 × 144 image for each key.
 3. The **plugin** shows those images on Stream Deck keys. When a key is pressed it tells the helper, and the helper posts that button's keybind directly to the WoW process.
 
+## Download
+
+Release 1.0.0 is published on the [GitHub releases page](https://github.com/amatos/stream-deck-wow-addon/releases/tag/v1.0.0). It has three files:
+
+- `StreamDeckBars-1.0.0.zip`: the addon. Unzip it into `Interface/AddOns`.
+- `cc.matos.streamdeck.wowbars-1.0.0.streamDeckPlugin`: the Stream Deck plugin. Double-click it to install it.
+- `WoW-Bars-Helper-1.0.0.zip`: the helper app. It's signed and notarized, so macOS opens it without a warning.
+
+Since 0.2.0, the release adds a settings page in Options > AddOns, Edit Mode support for moving the strip, a strip size setting for scaled (HiDPI) displays, helper messages that say why the strip can't be found, and a two-page Stream Deck XL profile for bars 2–5.
+
 ## Repository layout
 
 | Path                                                                                          | What it is                                                                                                                       |
