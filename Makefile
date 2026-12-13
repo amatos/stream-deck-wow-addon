@@ -82,6 +82,22 @@ fixtures-check: fixtures
 	@git diff --exit-code -- helper/Tests/StripKitTests/Fixtures/lua-frame.json \
 		|| { echo "lua-frame.json is out of date; run make fixtures and commit it"; exit 1; }
 
+.PHONY: windows-helper-test windows-helper-build
+
+WIN_HELPER = helper-windows
+WIN_HELPER_RESULTS = $(WIN_HELPER)/tests/WoWBarsHelper.Core.Tests/TestResults
+
+# Runs the Windows helper's core tests (any OS) and enforces line coverage of WoWBarsHelper.Core.
+windows-helper-test:
+	rm -rf $(WIN_HELPER_RESULTS)
+	dotnet test $(WIN_HELPER)/tests/WoWBarsHelper.Core.Tests --collect:"XPlat Code Coverage" --results-directory $(WIN_HELPER_RESULTS)
+	@$(call check_coverage,$$(sed -n 's/.*<coverage line-rate="\([0-9.]*\)".*/\1/p' $(WIN_HELPER_RESULTS)/*/coverage.cobertura.xml \
+		| awk '{ printf "%.2f", $$1 * 100 }'),Windows helper)
+
+# Builds the whole solution, including the WinForms app (which only runs on Windows).
+windows-helper-build:
+	dotnet build $(WIN_HELPER)/WoWBarsHelper.slnx -warnaserror
+
 .PHONY: plugin-test plugin-build plugin-validate plugin-install
 
 SD_PLUGINS = $(HOME)/Library/Application Support/com.elgato.StreamDeck/Plugins

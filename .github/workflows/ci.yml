@@ -47,6 +47,19 @@ jobs:
       - name: Build and validate manifest
         run: make plugin-validate
 
+  windows-helper:
+    name: Windows helper (build, tests)
+    # The core library and its tests are cross-platform, and the WinForms app builds
+    # on Linux with EnableWindowsTargeting, so this doesn't need a Windows runner yet.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - name: Build
+        run: nix develop -c make windows-helper-build
+      - name: Tests and coverage gate
+        run: nix develop -c make windows-helper-test
+
   helper:
     name: Helper (lint, tests, app build)
     # macOS 27 with Xcode 27, so swift-format matches the version the code was formatted with.
