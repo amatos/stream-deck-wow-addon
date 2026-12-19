@@ -50,7 +50,7 @@ jobs:
   helper-linux:
     # Keep the name fixed: main's ruleset requires this check by name.
     name: Helper on Linux
-    # Only StripKit builds on Linux so far (see helper/Package.swift); the rest needs Apple frameworks.
+    # Only these modules build on Linux so far (see helper/Package.swift); the rest needs Apple frameworks.
     runs-on: ubuntu-latest
     container: swift:6.4-noble
     steps:

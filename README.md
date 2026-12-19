@@ -71,8 +71,9 @@ Since 0.2.0, the release adds a settings page in Options > AddOns, Edit Mode sup
 | `StripKit`      | Locates, samples and decodes the strip, reads count digits, and maps slots to keys. Uses no AppKit.                      |
 | `CascBridge`    | CascLib plus a small C bridge for opening the WoW install's storage.                                                     |
 | `IconKit`       | Finds the WoW install, reads icon files by FileDataID, decodes BLP textures, and caches them as PNGs.                    |
-| `DeckKit`       | Renders Stream Deck key images and the plugin protocol messages.                                                         |
-| `WoWBarsHelper` | The app: window capture, WebSocket server, key sending, and the settings window. It can sit in the Dock or the menu bar. |
+| `DeckLink`      | The plugin protocol messages and the WebSocket server the plugin connects to (SwiftNIO).                                 |
+| `DeckKit`       | Renders Stream Deck key images.                                                                                          |
+| `WoWBarsHelper` | The app: window capture, key sending, and the settings window. It can sit in the Dock or the menu bar.                   |
 
 Extracted icons are cached in `~/Library/Caches/cc.matos.streamdeck.wowbars.helper/icons/`, with one folder per client version.
 
@@ -98,7 +99,7 @@ Extracted icons are cached in `~/Library/Caches/cc.matos.streamdeck.wowbars.help
 
 The Nix flake provides Node.js 24, LuaJIT with busted, luacov and luacheck, and Python. Enter it with `nix develop`, or run `direnv allow` once to load it automatically. Xcode isn't provided by the flake: the shell uses the system Xcode for `swift`, `xcrun` and `codesign`.
 
-The flake also has a shell for NixOS and other Linux (x86_64 and aarch64). There you can work on the addon and the plugin: the `addon-*`, `fixtures`, `fixtures-check`, `version-check` and `plugin-*` targets work, but the helper and `make dist` need macOS. The exception is the strip decoder: with a Swift 6 toolchain, `swift test --package-path helper` runs its tests on Linux, and CI does this on every PR.
+The flake also has a shell for NixOS and other Linux (x86_64 and aarch64). There you can work on the addon and the plugin: the `addon-*`, `fixtures`, `fixtures-check`, `version-check` and `plugin-*` targets work, but the helper and `make dist` need macOS. The exceptions are the helper's StripKit, IconKit and DeckLink modules: with a Swift 6 toolchain, `swift test --package-path helper` builds and tests them on Linux, and CI does this on every PR.
 
 > [!NOTE]
 > **Without Nix**, install Xcode from the App Store, then the rest with Homebrew and LuaRocks:

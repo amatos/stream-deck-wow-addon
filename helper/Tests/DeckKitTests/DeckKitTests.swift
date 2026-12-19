@@ -144,31 +144,6 @@ func face(_ slot: SlotState?, connected: Bool = true, loaded: Bool = true) -> Ke
     }
 }
 
-@Suite struct DeckMessageTests {
-    @Test func roundTripsEveryMessage() {
-        for m in [DeckMessage.slot(slot: 3, image: "data:x"), .hello(version: 1), .press(slot: 59)] {
-            #expect(DeckMessage.decode(m.encoded()) == m)
-        }
-    }
-
-    @Test func decodesThePluginsPressMessage() {
-        #expect(DeckMessage.decode(Data(#"{"type":"press","slot":12}"#.utf8)) == .press(slot: 12))
-    }
-
-    @Test func rejectsBadMessages() {
-        for text in [
-            #"{"type":"press"}"#, #"{"type":"press","slot":60}"#, #"{"type":"press","slot":-1}"#,
-            #"{"type":"slot","slot":1}"#, #"{"type":"dance"}"#, "not json",
-        ] {
-            #expect(DeckMessage.decode(Data(text.utf8)) == nil, "\(text)")
-        }
-    }
-
-    @Test func helloDefaultsToVersionZero() {
-        #expect(DeckMessage.decode(Data(#"{"type":"hello"}"#.utf8)) == .hello(version: 0))
-    }
-}
-
 @Suite struct EmblemTests {
     func render(_ size: Int, gap: CGFloat) -> Pixels {
         let ctx = CGContext(
