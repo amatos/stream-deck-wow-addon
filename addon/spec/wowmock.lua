@@ -78,6 +78,7 @@ function mock.install(opts)
     printed = {},
     frames = {},
     physicalHeight = opts.physicalHeight or 1440,
+    mac = opts.mac or false,
   }
   mock.env = env
 
@@ -120,6 +121,7 @@ function mock.install(opts)
     return a.charges, a.maxCharges
   end
 
+  _G.IsMacClient = function() return env.mac end
   _G.InCombatLockdown = function() return env.combat end
   _G.ClearOverrideBindings = function() env.bindings = {}; env.cleared = env.cleared + 1 end
   _G.SetOverrideBinding = function(_, priority, key, command)
@@ -133,8 +135,9 @@ function mock.install(opts)
 
   _G.GetPhysicalScreenSize = function() return 2560, env.physicalHeight end
   _G.UIParent = mock.frame("UIParent")
-  _G.CreateFrame = function(_, name)
+  _G.CreateFrame = function(frameType, name)
     local f = mock.frame(name)
+    f.frameType = frameType
     env.frames[#env.frames + 1] = f
     return f
   end
