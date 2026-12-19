@@ -2,6 +2,9 @@
 import PackageDescription
 
 let png: Target.Dependency = .product(name: "PNG", package: "swift-png")
+let nio: [Target.Dependency] = ["NIOCore", "NIOPosix", "NIOHTTP1", "NIOWebSocket"].map {
+    .product(name: $0, package: "swift-nio")
+}
 
 // Builds on every platform: the strip decoder, icon extraction and the plugin link.
 var products: [Product] = [
@@ -36,19 +39,10 @@ var targets: [Target] = [
     // Icons: BLP decoding, install discovery, reading files by ID and the PNG cache.
     .target(name: "IconKit", dependencies: ["CascBridge", png]),
     // The helper <-> plugin protocol and the WebSocket server.
-    .target(
-        name: "DeckLink",
-        dependencies: [
-            "StripKit",
-            .product(name: "NIOCore", package: "swift-nio"),
-            .product(name: "NIOPosix", package: "swift-nio"),
-            .product(name: "NIOHTTP1", package: "swift-nio"),
-            .product(name: "NIOWebSocket", package: "swift-nio"),
-        ]
-    ),
+    .target(name: "DeckLink", dependencies: ["StripKit"] + nio),
     .testTarget(name: "StripKitTests", dependencies: ["StripKit", png], resources: [.copy("Fixtures")]),
     .testTarget(name: "IconKitTests", dependencies: ["IconKit", png]),
-    .testTarget(name: "DeckLinkTests", dependencies: ["DeckLink"]),
+    .testTarget(name: "DeckLinkTests", dependencies: ["DeckLink"] + nio),
 ]
 
 // The rest still uses Apple frameworks (CoreGraphics, AppKit), so it builds on macOS only.

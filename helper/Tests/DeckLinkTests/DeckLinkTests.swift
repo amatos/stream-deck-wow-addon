@@ -1,12 +1,12 @@
 import Dispatch
 import Foundation
+import NIOCore
+import NIOHTTP1
+import NIOPosix
+import NIOWebSocket
 import Testing
 
 @testable import DeckLink
-
-#if canImport(FoundationNetworking)
-    import FoundationNetworking
-#endif
 
 @Suite struct DeckMessageTests {
     @Test func roundTripsEveryMessage() {
@@ -53,29 +53,85 @@ final class Inbox<T: Sendable>: @unchecked Sendable {
     }
 }
 
-/// A plugin stand-in: a Foundation WebSocket client.
-struct Client {
-    let task: URLSessionWebSocketTask
+/// A plugin stand-in: a SwiftNIO WebSocket client. (Foundation's client needs libcurl
+/// with WebSocket support on Linux, which the Swift container images don't have.)
+final class Client: @unchecked Sendable {
+    private let channel: Channel
+    private let inbox = Inbox<String>()
+    private var taken = 0
 
-    init(port: Int) {
-        task = URLSession.shared.webSocketTask(with: URL(string: "ws://127.0.0.1:\(port)")!)
-        task.resume()
+    init(port: Int) async throws {
+        let inbox = inbox
+        let upgraded = MultiThreadedEventLoopGroup.singleton.next().makePromise(of: Void.self)
+        let upgrader = NIOWebSocketClientUpgrader(upgradePipelineHandler: { channel, _ in
+            channel.eventLoop.makeCompletedFuture {
+                try channel.pipeline.syncOperations.addHandler(Collector(inbox: inbox))
+                upgraded.succeed()
+            }
+        })
+        channel = try await ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
+            .channelInitializer { channel in
+                channel.eventLoop.makeCompletedFuture {
+                    try channel.pipeline.syncOperations.addHTTPClientHandlers(
+                        withClientUpgrade: (upgraders: [upgrader], completionHandler: { _ in }))
+                    try channel.pipeline.syncOperations.addHandler(UpgradeRequest(port: port))
+                }
+            }
+            .connect(host: "127.0.0.1", port: port).get()
+        try await upgraded.futureResult.get()
     }
 
-    func receive() async throws -> DeckMessage? {
-        switch try await task.receive() {
-        case .string(let text): return DeckMessage.decode(Data(text.utf8))
-        case .data(let data): return DeckMessage.decode(data)
-        @unknown default: return nil
-        }
+    /// The next message from the server, or nil if none arrives within 5 s.
+    func receive() async -> DeckMessage? {
+        let items = await inbox.wait { $0.count > self.taken }
+        guard items.count > taken else { return nil }
+        taken += 1
+        return DeckMessage.decode(Data(items[taken - 1].utf8))
     }
 
     func send(_ text: String) async throws {
-        try await task.send(.string(text))
+        var buffer = channel.allocator.buffer(capacity: text.utf8.count)
+        buffer.writeString(text)
+        let frame = WebSocketFrame(fin: true, opcode: .text, maskKey: .random(), data: buffer)
+        try await channel.writeAndFlush(frame).get()
     }
 
     func close() {
-        task.cancel(with: .normalClosure, reason: nil)
+        channel.close(promise: nil)
+    }
+}
+
+/// Sends the HTTP upgrade request once connected, then leaves the pipeline.
+private final class UpgradeRequest: ChannelInboundHandler, RemovableChannelHandler, @unchecked Sendable {
+    typealias InboundIn = HTTPClientResponsePart
+    typealias OutboundOut = HTTPClientRequestPart
+
+    let port: Int
+    init(port: Int) { self.port = port }
+
+    func channelActive(context: ChannelHandlerContext) {
+        var headers = HTTPHeaders()
+        headers.add(name: "Host", value: "127.0.0.1:\(port)")
+        headers.add(name: "Content-Length", value: "0")
+        let head = HTTPRequestHead(version: .http1_1, method: .GET, uri: "/", headers: headers)
+        context.write(wrapOutboundOut(.head(head)), promise: nil)
+        context.writeAndFlush(wrapOutboundOut(.end(nil)), promise: nil)
+        context.pipeline.syncOperations.removeHandler(context: context, promise: nil)
+    }
+}
+
+/// Collects the text frames the server sends.
+private final class Collector: ChannelInboundHandler, @unchecked Sendable {
+    typealias InboundIn = WebSocketFrame
+
+    let inbox: Inbox<String>
+    init(inbox: Inbox<String>) { self.inbox = inbox }
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        let frame = unwrapInboundIn(data)
+        if frame.opcode == .text {
+            inbox.put(String(decoding: frame.unmaskedData.readableBytesView, as: UTF8.self))
+        }
     }
 }
 
@@ -99,15 +155,15 @@ struct Client {
         server.update(slot: 5, image: "data:five")
         server.update(slot: 2, image: "data:two-old")
         server.update(slot: 2, image: "data:two")
-        let client = Client(port: try await started(server))
+        let client = try await Client(port: try await started(server))
         defer { client.close() }
 
-        #expect(try await client.receive() == .hello(version: DeckMessage.protocolVersion))
-        #expect(try await client.receive() == .slot(slot: 2, image: "data:two"))
-        #expect(try await client.receive() == .slot(slot: 5, image: "data:five"))
+        #expect(await client.receive() == .hello(version: DeckMessage.protocolVersion))
+        #expect(await client.receive() == .slot(slot: 2, image: "data:two"))
+        #expect(await client.receive() == .slot(slot: 5, image: "data:five"))
 
         server.update(slot: 59, image: "data:new")
-        #expect(try await client.receive() == .slot(slot: 59, image: "data:new"))
+        #expect(await client.receive() == .slot(slot: 59, image: "data:new"))
     }
 
     @Test func reportsPressesAndIgnoresBadMessages() async throws {
@@ -115,9 +171,9 @@ struct Client {
         let presses = Inbox<Int>()
         server.onPress = { presses.put($0) }
         defer { server.stop() }
-        let client = Client(port: try await started(server))
+        let client = try await Client(port: try await started(server))
         defer { client.close() }
-        _ = try await client.receive()  // hello
+        _ = await client.receive()  // hello
 
         try await client.send("not json")
         try await client.send(#"{"type":"press","slot":60}"#)
@@ -132,10 +188,10 @@ struct Client {
         defer { server.stop() }
         let port = try await started(server)
 
-        let a = Client(port: port)
-        _ = try await a.receive()
-        let b = Client(port: port)
-        _ = try await b.receive()
+        let a = try await Client(port: port)
+        _ = await a.receive()
+        let b = try await Client(port: port)
+        _ = await b.receive()
         #expect(await counts.wait { $0.last == 2 }.last == 2)
 
         a.close()
