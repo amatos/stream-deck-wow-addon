@@ -42,6 +42,7 @@ Since 0.2.0, the release adds a settings page in Options > AddOns, Edit Mode sup
 | [`plugin/cc.matos.streamdeck.wowbars.sdPlugin/`](plugin/cc.matos.streamdeck.wowbars.sdPlugin) | The plugin bundle the Stream Deck app loads: manifest, images, property inspector, and built code in `bin/`.                     |
 | [`docs/strip-format.md`](docs/strip-format.md)                                                | Spec of the on-screen strip and the keybinds. It's the source of truth for both the addon and the helper.                        |
 | [`docs/deck-protocol.md`](docs/deck-protocol.md)                                              | Spec of the helper ↔ plugin WebSocket protocol.                                                                                  |
+| [`docs/deck-protocol-v2.md`](docs/deck-protocol-v2.md)                                        | Draft of protocol version 2: network mode, mDNS discovery and shared-secret authentication. Test vectors in `deck-protocol-vectors.json`. |
 | [`tools/`](tools)                                                                             | Scripts that generate the icons, test fixtures and Stream Deck profiles.                                                         |
 | [`.github/`](.github)                                                                         | CI workflow (`workflows/ci.yml`) and Dependabot config.                                                                          |
 | [`CREDITS.md`](CREDITS.md)                                                                    | Third-party code used by the addon, helper and plugin, and what each is used for.                                                |
@@ -306,7 +307,9 @@ The same settings are also available as `/sdb` commands:
 | `/sdb keys`                             | Lists every bar/button keybind.                                              |
 | `/sdb layout auto\|blizzard\|bartender` | Chooses which bar addon to read. Supports Blizzard's bars and Bartender4.    |
 
-Bars use keypad keys 1–9, 0, `/` and `*`, with Ctrl+Shift for bar 1, Ctrl for bar 2, Shift for bar 3, no modifier for bar 4 and Command for bar 5. Alt is never used because it's WoW's self-cast modifier. The full table is in [docs/strip-format.md §9](docs/strip-format.md#9-keybinds).
+Bars use keypad keys 1–9, 0, `/` and `*`, with Ctrl+Shift for bar 1, Ctrl for bar 2, Shift for bar 3 and no modifier for bar 4. Bar 5 uses Command on macOS and Alt+Ctrl elsewhere. Alt is never used on its own because it's WoW's self-cast modifier. The full table is in [docs/strip-format.md §9](docs/strip-format.md#9-keybinds).
+
+Outside macOS, the addon also binds NumLock to do nothing while its keybinds are on, and says so the first time. A helper may need to turn NumLock on to send keypad keys, and WoW binds NumLock to Toggle Autorun by default. To autorun, bind Toggle Autorun to another key in Options > Keybindings.
 
 ### If the helper can't find the strip
 

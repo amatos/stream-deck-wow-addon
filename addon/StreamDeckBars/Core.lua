@@ -36,6 +36,16 @@ function Core.signature(symbols, counts, anySecret)
   return table.concat(parts, ",")
 end
 
+Core.NUMLOCK_NOTICE = "NumLock no longer toggles autorun while the Stream Deck keybinds are on, because the helper may turn NumLock on. To autorun, bind Toggle Autorun to another key in Options > Keybindings."
+
+-- Explains the NumLock override once per account, the first time it applies.
+function Core.numLockNotice()
+  local db = Core.db()
+  if db.numLockNoticeShown or not ns.Bindings.overridesNumLock() then return end
+  print(addonName .. ": " .. Core.NUMLOCK_NOTICE)
+  db.numLockNoticeShown = true
+end
+
 function Core.applyBindings()
   if ns.Bindings.apply(Core.owner) then
     Core.bindingsApplied, Core.bindingsPending = true, false
@@ -148,6 +158,7 @@ function Core.onEvent(_, event)
     ns.Options.register()
     ns.EditMode.register()
     Core.applyBindings()
+    Core.numLockNotice()
     Core.frame:SetScript("OnUpdate", function() Core.tick(GetTime()) end)
   elseif event == "PLAYER_REGEN_ENABLED" then
     if Core.bindingsPending then Core.applyBindings() end
