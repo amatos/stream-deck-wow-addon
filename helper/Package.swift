@@ -1,18 +1,28 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-let package = Package(
-    name: "WoWBarsHelper",
-    platforms: [.macOS(.v15)],
-    products: [
+// Builds on every platform: the strip decoder and its tests.
+var products: [Product] = [
+    .library(name: "StripKit", targets: ["StripKit"])
+]
+var targets: [Target] = [
+    // Pure decoding of the on-screen strip (docs/strip-format.md). No AppKit.
+    .target(name: "StripKit"),
+    .testTarget(
+        name: "StripKitTests",
+        dependencies: ["StripKit", .product(name: "PNG", package: "swift-png")],
+        resources: [.copy("Fixtures")]
+    ),
+]
+
+// The rest still uses Apple frameworks (CoreGraphics, ImageIO, AppKit), so it builds on macOS only.
+#if os(macOS)
+    products += [
         .executable(name: "WoWBarsHelper", targets: ["WoWBarsHelper"]),
-        .library(name: "StripKit", targets: ["StripKit"]),
         .library(name: "IconKit", targets: ["IconKit"]),
         .library(name: "DeckKit", targets: ["DeckKit"]),
-    ],
-    targets: [
-        // Pure decoding of the on-screen strip (docs/strip-format.md). No AppKit.
-        .target(name: "StripKit"),
+    ]
+    targets += [
         // CascLib (vendored, MIT) plus a small C bridge, for reading the local WoW install.
         .target(
             name: "CascBridge",
@@ -44,13 +54,19 @@ let package = Package(
             dependencies: ["StripKit", "IconKit", "DeckKit"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
-        .testTarget(
-            name: "StripKitTests",
-            dependencies: ["StripKit"],
-            resources: [.copy("Fixtures")]
-        ),
         .testTarget(name: "IconKitTests", dependencies: ["IconKit"]),
         .testTarget(name: "DeckKitTests", dependencies: ["DeckKit", "StripKit"]),
+    ]
+#endif
+
+let package = Package(
+    name: "WoWBarsHelper",
+    platforms: [.macOS(.v15)],
+    products: products,
+    dependencies: [
+        // PNG decoding for test fixtures, in pure Swift, so the tests also run on Linux.
+        .package(url: "https://github.com/tayloraswift/swift-png", from: "4.5.3")
     ],
+    targets: targets,
     cxxLanguageStandard: .cxx17
 )
