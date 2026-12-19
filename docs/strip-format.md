@@ -132,7 +132,7 @@ The addon applies these as priority override bindings. The helper sends the same
 - **Blizzard bars:** bound to WoW's own action-bar commands (`ACTIONBUTTON1`–`12`, `MULTIACTIONBAR1BUTTON1`–`12`, `MULTIACTIONBAR2BUTTON1`–`12`, `MULTIACTIONBAR3BUTTON1`–`12`, `MULTIACTIONBAR4BUTTON1`–`12`), so bar 1 follows paging exactly as the default keys do.
 - **Bartender4:** bound as clicks on the `BT4Button`s in §5.1 with LibActionButton's `Keybind` button, the same way Bartender4 binds its own keys.
 
-`ALT` is never used: it is WoW's default self-cast modifier, so holding it would self-cast friendly spells. Macros that test `[mod:ctrl]` or `[mod:shift]` will see the modifier held.
+`ALT` is never used on its own: it is WoW's default self-cast modifier, so holding it would self-cast friendly spells. Holding `CTRL` with it stops that (verified in game: an `ALT-CTRL-` heal lands on the friendly target). Macros that test `[mod:ctrl]`, `[mod:shift]` or `[mod:alt]` will see the modifiers held.
 
 | Button | Key | macOS virtual keycode |
 |---|---|---|
@@ -155,9 +155,23 @@ The addon applies these as priority override bindings. The helper sends the same
 | 2 | `CTRL-` | Control |
 | 3 | `SHIFT-` | Shift |
 | 4 | none | none |
-| 5 | `META-` | Command |
+| 5 | `META-` on macOS, `ALT-CTRL-` elsewhere | Command |
 
-Bar 4 uses the bare keypad keys: the user has no physical keypad, so they cannot be pressed by accident. Bar 5 uses Command, the only modifier left that WoW does not use for self-cast or other modified clicks. Verified in game: WoW on macOS accepts Command as `META` for bar 5.
+Bar 4 uses the bare keypad keys: the user has no physical keypad, so they cannot be pressed by accident.
+
+Bar 5 needs a modifier that bars 1–4 don't use and that doesn't self-cast:
+
+- **macOS:** Command (`META`). Verified in game: WoW on macOS accepts it.
+- **Other clients:** `ALT-CTRL-`. WoW under Wine on Linux never receives `META` (verified in game, also with the desktop's Meta shortcuts cleared). The addon picks the prefix with `IsMacClient()`. It can't tell Linux from Windows, since WoW runs as a Windows program under Wine, so both get `ALT-CTRL-`. Verified on Linux; not yet tested on Windows.
+- **Modifier order:** WoW only matches binding modifiers written as `ALT-CTRL-SHIFT-`. A binding written `CTRL-ALT-NUMPAD1` never fires (verified in game).
+
+### 9.1 NumLock
+
+Keypad keys only reach WoW as `NUMPAD1` and so on while NumLock is on. With NumLock off, the same keys arrive as End, Down and the rest. WoW binds NumLock to Toggle Autorun by default.
+
+- **Off macOS, the addon overrides NumLock** while its bindings are applied. It binds `NUMLOCK` to a click on a hidden button that does nothing (`StreamDeckBarsNoop`), and the first time this applies it prints a note saying so. Turning NumLock on or off then has no effect in game.
+- **A helper may turn NumLock on** before it sends a keypad key. Under Wine this always reaches WoW as a NumLock press: Wine sends one whenever the keyboard's NumLock state changes from its own copy, so it can't be hidden. That's why the override is needed.
+- **macOS:** the helper posts keypad keys straight to WoW with the numeric-pad flag set, so NumLock never matters there and the addon leaves the key alone.
 
 Verified in game: WoW on macOS maps `CTRL` to the Control key. The helper sends each key as modifier-down, key-down, key-up, modifier-up events posted directly to the WoW process, with the numeric-pad flag set on the key events.
 
@@ -169,5 +183,7 @@ Verified in game: WoW on macOS maps `CTRL` to the Control key. The helper sends 
 4. ~~`META` (Command) bindings for bar 5 (§9).~~ Verified: bar 5 fires.
 5. ~~1 px blocks decode in game (§2).~~ Verified: the helper connects at block pitch 1.0.
 6. ~~7 px Friz Quadrata counts read correctly (§7).~~ Verified in game.
+7. `ALT-CTRL-` bindings for bar 5 on Windows (§9). Verified on Linux under Wine.
+8. The NumLock override (§9.1) in game: pressing NumLock no longer toggles autorun, and the note prints once.
 
 Also verified in game (version 1): the grid renders pixel-exact at 4 px blocks with exact level values, and the count digits render as pure black and white glyphs matching the reference line.

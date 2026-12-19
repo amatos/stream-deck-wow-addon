@@ -307,7 +307,9 @@ The same settings are also available as `/sdb` commands:
 | `/sdb keys`                             | Lists every bar/button keybind.                                              |
 | `/sdb layout auto\|blizzard\|bartender` | Chooses which bar addon to read. Supports Blizzard's bars and Bartender4.    |
 
-Bars use keypad keys 1–9, 0, `/` and `*`, with Ctrl+Shift for bar 1, Ctrl for bar 2, Shift for bar 3, no modifier for bar 4 and Command for bar 5. Alt is never used because it's WoW's self-cast modifier. The full table is in [docs/strip-format.md §9](docs/strip-format.md#9-keybinds).
+Bars use keypad keys 1–9, 0, `/` and `*`, with Ctrl+Shift for bar 1, Ctrl for bar 2, Shift for bar 3 and no modifier for bar 4. Bar 5 uses Command on macOS and Alt+Ctrl elsewhere. Alt is never used on its own because it's WoW's self-cast modifier. The full table is in [docs/strip-format.md §9](docs/strip-format.md#9-keybinds).
+
+Outside macOS, the addon also binds NumLock to do nothing while its keybinds are on, and says so the first time. A helper may need to turn NumLock on to send keypad keys, and WoW binds NumLock to Toggle Autorun by default. To autorun, bind Toggle Autorun to another key in Options > Keybindings.
 
 ### If the helper can't find the strip
 

@@ -60,6 +60,22 @@ describe("Core", function()
       assert.equal("BT4Button1", env.bindings["CTRL-SHIFT-NUMPAD1"].click)
     end)
 
+    it("explains the NumLock override once", function()
+      login()
+      assert.equal(1, #env.printed)
+      assert.matches("^StreamDeckBars: NumLock no longer toggles autorun", env.printed[1])
+      assert.is_true(StreamDeckBarsDB.numLockNoticeShown)
+      login()
+      assert.equal(1, #env.printed)
+    end)
+
+    it("says nothing about NumLock on macOS", function()
+      env.mac = true
+      login()
+      assert.equal(0, #env.printed)
+      assert.is_nil(StreamDeckBarsDB.numLockNoticeShown)
+    end)
+
     it("registers the settings page and Edit Mode", function()
       login()
       assert.equal("Stream Deck Bars", env.settings.registered.name)
@@ -228,9 +244,11 @@ describe("Core", function()
     end)
 
     it("lists keys", function()
+      env.printed = {}
       Core.slash("keys")
       assert.equal(60, #env.printed)
       assert.matches("CTRL%-SHIFT%-NUMPAD1", env.printed[1])
+      assert.matches("bar 5 button 12: ALT%-CTRL%-NUMPADMULTIPLY", env.printed[60])
     end)
 
     it("switches layout and rebinds", function()

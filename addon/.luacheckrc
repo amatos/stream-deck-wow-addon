@@ -22,6 +22,7 @@ read_globals = {
   "GetPhysicalScreenSize",
   "GetTime",
   "InCombatLockdown",
+  "IsMacClient",
   "IsSpellOverlayed",
   "MinimalSliderWithSteppersMixin",
   "SetOverrideBinding",

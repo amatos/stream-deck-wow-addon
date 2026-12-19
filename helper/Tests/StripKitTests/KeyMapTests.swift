@@ -59,7 +59,9 @@ import Testing
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().appendingPathComponent("../../../addon/StreamDeckBars/Bindings.lua")
         let lua = try String(contentsOf: url, encoding: .utf8)
-        #expect(lua.contains(#"Bindings.PREFIXES = { "CTRL-SHIFT-", "CTRL-", "SHIFT-", "", "META-" }"#))
+        // Bars 1-4, then bar 5 as the macOS client binds it (this helper is macOS only).
+        #expect(lua.contains(#"Bindings.PREFIXES = { "CTRL-SHIFT-", "CTRL-", "SHIFT-", "" }"#))
+        #expect(lua.contains(#"Bindings.BAR5_MAC = "META-""#))
         for name in KeyMap.keyNames { #expect(lua.contains("\"\(name)\"")) }
     }
 }
