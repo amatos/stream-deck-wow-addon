@@ -98,7 +98,7 @@ Extracted icons are cached in `~/Library/Caches/cc.matos.streamdeck.wowbars.help
 
 The Nix flake provides Node.js 24, LuaJIT with busted, luacov and luacheck, and Python. Enter it with `nix develop`, or run `direnv allow` once to load it automatically. Xcode isn't provided by the flake: the shell uses the system Xcode for `swift`, `xcrun` and `codesign`.
 
-The flake also has a shell for NixOS and other Linux (x86_64 and aarch64). There you can work on the addon and the plugin: the `addon-*`, `fixtures`, `fixtures-check`, `version-check` and `plugin-*` targets work, but the helper and `make dist` need macOS.
+The flake also has a shell for NixOS and other Linux (x86_64 and aarch64). There you can work on the addon and the plugin: the `addon-*`, `fixtures`, `fixtures-check`, `version-check` and `plugin-*` targets work, but the helper and `make dist` need macOS. The exception is the strip decoder: with a Swift 6 toolchain, `swift test --package-path helper` runs its tests on Linux, and CI does this on every PR.
 
 > [!NOTE]
 > **Without Nix**, install Xcode from the App Store, then the rest with Homebrew and LuaRocks:

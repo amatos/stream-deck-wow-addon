@@ -156,12 +156,27 @@ import Testing
     /// Screenshot of a version 1 strip from the game (WoW Forever, Bartender4). Real pixels:
     /// the marker and calibration still read, and the old version is recognised and rejected.
     @Test func rejectsTheVersion1InGameScreenshot() throws {
-        let img = Fixtures.png("ingame-strip-v1.png")
+        let img = try Fixtures.png("ingame-strip-v1.png")
         let g = try #require(StripDecoder.candidates(in: img).first)
         #expect(g == StripGeometry(originX: 0, originY: 0, pitch: 4))
         #expect(StripDecoder.decodeGrid(img, g) == .failure(.badVersion(1)))
         #expect(StripDecoder.locate(img) == nil)
         #expect(throws: StripDecoder.Failure.badVersion(1)) { try StripDecoder.search(img).get() }
+    }
+
+    /// Version 5 strip captured from WoW on Linux (Wine 11, DXVK, XWayland on KDE Plasma 6), cropped
+    /// to the strip's black box. Decodes at 1 px blocks, the same as on macOS.
+    @Test func decodesTheLinuxInGameScreenshot() throws {
+        let img = try Fixtures.png("ingame-strip-linux.png")
+        let (g, frame) = try StripDecoder.search(img).get()
+        #expect(g == StripGeometry(originX: 2, originY: 2, pitch: 1))
+        #expect(frame.version == 5)
+        #expect(frame.sequence == 85)
+        #expect(frame.flags == GlobalFlags(bindingsApplied: true))
+        #expect(frame.slots.filter(\.hasAction).count == 23)
+        // The one counted slot (bar 3, button 12) reads from the count area as 0.
+        #expect(frame.slots.indices.filter { frame.slots[$0].hasCount } == [35])
+        #expect(frame.slots[35].count == 0)
     }
 
     @Test func searchReportsAMissingMarker() {

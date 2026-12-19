@@ -1,6 +1,6 @@
-import CoreGraphics
 import Foundation
-import ImageIO
+import PNG
+import Testing
 
 @testable import StripKit
 
@@ -95,23 +95,13 @@ enum Fixtures {
         Bundle.module.url(forResource: "Fixtures/\(name)", withExtension: nil)!
     }
 
-    static func png(_ name: String) -> RGBImage {
-        let src = CGImageSourceCreateWithURL(url(name) as CFURL, nil)!
-        let cg = CGImageSourceCreateImageAtIndex(src, 0, nil)!
-        let w = cg.width
-        let h = cg.height
-        var rgba = [UInt8](repeating: 0, count: w * h * 4)
-        let ctx = CGContext(
-            data: &rgba, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
-        var img = RGBImage(width: w, height: h)
-        for y in 0..<h {
-            for x in 0..<w {
-                let i = (y * w + x) * 4
-                img.set(x, y, (Int(rgba[i]), Int(rgba[i + 1]), Int(rgba[i + 2])))
-            }
+    /// Loads a PNG fixture as RGB. Fixtures are opaque, so alpha is dropped.
+    static func png(_ name: String) throws -> RGBImage {
+        let png = try #require(try PNG.Image.decompress(path: url(name).path))
+        let pixels = png.unpack(as: PNG.RGBA<UInt8>.self)
+        var img = RGBImage(width: png.size.x, height: png.size.y)
+        for (i, p) in pixels.enumerated() {
+            img.set(i % png.size.x, i / png.size.x, (Int(p.r), Int(p.g), Int(p.b)))
         }
         return img
     }

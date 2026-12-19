@@ -47,6 +47,18 @@ jobs:
       - name: Build and validate manifest
         run: make plugin-validate
 
+  helper-linux:
+    name: Helper on Linux (strip decoder tests)
+    # Only StripKit builds on Linux so far (see helper/Package.swift); the rest needs Apple frameworks.
+    runs-on: ubuntu-latest
+    container: swift:6.4-noble
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain
+        run: swift --version
+      - name: Tests
+        run: swift test --package-path helper
+
   helper:
     name: Helper (lint, tests, app build)
     # macOS 27 with Xcode 27, so swift-format matches the version the code was formatted with.

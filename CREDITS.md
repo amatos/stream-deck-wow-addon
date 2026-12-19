@@ -25,6 +25,15 @@ To update it, copy the same files from a newer release tag without editing them.
 
 **What we use it for.** It reads spell and item icons from the WoW install's game storage, so the Stream Deck keys show the same icons as the action bars.
 
+## swift-png — helper tests
+
+- **Author:** tayloraswift on GitHub
+- **Source:** <https://github.com/tayloraswift/swift-png>
+- **Version:** pinned in [`helper/Package.resolved`](helper/Package.resolved)
+- **License:** Apache 2.0. It brings in [h](https://github.com/rarestype/h) (Apache 2.0) for checksums.
+
+**What we use it for.** The strip decoder's tests load PNG screenshots with it. It's pure Swift, so the tests run on Linux, where Apple's ImageIO doesn't exist. Only the tests use it: it isn't part of the helper app.
+
 ## Stream Deck plugin dependencies
 
 The plugin bundles its npm runtime dependencies. `make dist-plugin` collects their license texts into `THIRD_PARTY_LICENSES` inside the built plugin.
