@@ -48,7 +48,8 @@ jobs:
         run: make plugin-validate
 
   helper-linux:
-    name: Helper on Linux (strip decoder tests)
+    # Keep the name fixed: main's ruleset requires this check by name.
+    name: Helper on Linux
     # Only StripKit builds on Linux so far (see helper/Package.swift); the rest needs Apple frameworks.
     runs-on: ubuntu-latest
     container: swift:6.4-noble
