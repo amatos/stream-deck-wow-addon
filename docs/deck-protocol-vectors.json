@@ -1,0 +1,43 @@
+{
+  "description": "Test vectors for docs/deck-protocol-v2.md. Every value is base64 (RFC 4648, with padding) unless noted. Generated with Node crypto and checked with OpenSSL 3.5.",
+  "normalisation": [
+    {
+      "input": "  Abacus  bagel-CACTUS dolphin eclipse  fossil ",
+      "output": "abacus-bagel-cactus-dolphin-eclipse-fossil"
+    }
+  ],
+  "secret": "abacus-bagel-cactus-dolphin-eclipse-fossil",
+  "salt": "AAECAwQFBgcICQoLDA0ODw==",
+  "scrypt": {
+    "N": 131072,
+    "r": 8,
+    "p": 1,
+    "length": 32
+  },
+  "key": "KLxEceGJHu9aa0vbNRy7xOkh/NgViWYO8ep+QggUzew=",
+  "helperNonce": "ERERERERERERERERERERERERERERERERERERERERERE=",
+  "pluginNonce": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=",
+  "clientMac": "3BSi6YzuRnd/tyYvWsDWBq+LNwHD6CAQqRbe9OHmnCs=",
+  "serverMac": "oDkRO+ri9WnYmlT7ELDLcNiEUOmp1HF90Fh51loSC8w=",
+  "sessionKey": "1q8wMmwbQ4v4r4OQpf8bvkh2TAi6PHe1Dcl13Zu66FU=",
+  "envelopes": [
+    {
+      "direction": "H",
+      "seq": 0,
+      "msg": "{\"type\":\"slot\",\"slot\":0,\"image\":\"data:image/png;base64,iVBORw0KGgo=\"}",
+      "mac": "1aMsot9+7H8bJd2q/Mfi1hkvWieRAs+s17f9NqVGTjw="
+    },
+    {
+      "direction": "H",
+      "seq": 1,
+      "msg": "{\"type\":\"slot\",\"slot\":59,\"image\":\"data:image/png;base64,iVBORw0KGgo=\"}",
+      "mac": "aaYbgO63vNFkDzNXniYySah/Lc+UExQYLRC/onedaeU="
+    },
+    {
+      "direction": "P",
+      "seq": 0,
+      "msg": "{\"type\":\"press\",\"slot\":12}",
+      "mac": "Be9BuazaXkt+2G3dua9r5N8tojZ+rZFxCZlWBOkO0EU="
+    }
+  ]
+}
