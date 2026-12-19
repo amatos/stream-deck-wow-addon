@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Combine
+import DeckLink
 import StripKit
 
 /// Where the app shows itself. Stored in user defaults.

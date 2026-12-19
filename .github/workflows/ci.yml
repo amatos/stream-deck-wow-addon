@@ -48,8 +48,8 @@ jobs:
         run: make plugin-validate
 
   helper-linux:
-    name: Helper on Linux (strip decoder tests)
-    # Only StripKit builds on Linux so far (see helper/Package.swift); the rest needs Apple frameworks.
+    name: Helper on Linux (StripKit, IconKit, DeckLink tests)
+    # Only these modules build on Linux so far (see helper/Package.swift); the rest needs Apple frameworks.
     runs-on: ubuntu-latest
     container: swift:6.4-noble
     steps:

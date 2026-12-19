@@ -1,8 +1,6 @@
 import CascBridge
-import CoreGraphics
 import Foundation
-import ImageIO
-import UniformTypeIdentifiers
+import PNG
 
 /// Reads files by FileDataID from a local install through CascLib.
 public final class CascStorage {
@@ -75,7 +73,7 @@ public final class IconStore: @unchecked Sendable {
             if readFile == nil { readFile = try openStorage(install) }
             let image = try BLP.decode(try readFile!(UInt32(id)))
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try PNG.write(image, to: url)
+            try PNGFile.write(image, to: url)
             return url
         } catch {
             failed.insert(id)
@@ -84,25 +82,17 @@ public final class IconStore: @unchecked Sendable {
     }
 }
 
-public enum PNG {
-    public struct WriteError: Error {}
+enum PNGFile {
+    struct WriteError: Error {}
 
-    public static func cgImage(_ image: RGBAImage) -> CGImage? {
-        let data = Data(image.pixels) as CFData
-        guard let provider = CGDataProvider(data: data) else { return nil }
-        return CGImage(
-            width: image.width, height: image.height, bitsPerComponent: 8, bitsPerPixel: 32,
-            bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
-            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
-        )
-    }
-
-    public static func write(_ image: RGBAImage, to url: URL) throws {
-        guard let cg = cgImage(image),
-            let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
-        else { throw WriteError() }
-        CGImageDestinationAddImage(dest, cg, nil)
-        guard CGImageDestinationFinalize(dest) else { throw WriteError() }
+    /// Writes an RGBA image as a PNG file.
+    static func write(_ image: RGBAImage, to url: URL) throws {
+        let pixels = stride(from: 0, to: image.pixels.count, by: 4).map {
+            PNG.RGBA(image.pixels[$0], image.pixels[$0 + 1], image.pixels[$0 + 2], image.pixels[$0 + 3])
+        }
+        let png = PNG.Image(
+            packing: pixels, size: (x: image.width, y: image.height),
+            layout: .init(format: .rgba8(palette: [], fill: nil)))
+        guard try png.compress(path: url.path) != nil else { throw WriteError() }
     }
 }
