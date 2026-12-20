@@ -22,13 +22,28 @@
 				text-align: right;
 				color: #969696;
 			}
-			select {
+			select,
+			input {
 				flex: 1;
+				min-width: 0;
 				padding: 3px 4px;
 				color: #d8d8d8;
 				background: #3d3d3d;
 				border: 1px solid #555;
 				border-radius: 3px;
+			}
+			label[hidden] {
+				display: none;
+			}
+			h2 {
+				margin: 14px 0 4px;
+				font-size: 11px;
+				font-weight: 600;
+				color: #969696;
+			}
+			#status {
+				margin: 4px 0 0 68px;
+				color: #b4b4b4;
 			}
 		</style>
 		<script src="inspector.js"></script>
@@ -36,5 +51,10 @@
 	<body>
 		<label><span>Bar</span><select id="bar"></select></label>
 		<label><span>Button</span><select id="button"></select></label>
+		<h2>Helper (all keys)</h2>
+		<label><span>Helper</span><select id="helper"></select></label>
+		<label id="host-row" hidden><span>Address</span><input id="host" type="text" placeholder="deck-pc or 192.0.2.10" autocomplete="off" spellcheck="false" /></label>
+		<label id="secret-row" hidden><span>Secret</span><input id="secret" type="text" placeholder="six words from the helper" autocomplete="off" spellcheck="false" /></label>
+		<p id="status"></p>
 	</body>
 </html>

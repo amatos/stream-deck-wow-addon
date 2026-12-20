@@ -2,6 +2,8 @@
  * Property inspector for the WoW Slot action, built into ui/inspector.js.
  * Each bar lists only the buttons it has, and changing bars drops a button the new bar does not have.
  */
+import { type ConnectionSettings, normaliseConnection, STATUS_TEXT } from "./connection";
+import type { Status } from "./helper-client";
 import { BAR_BUTTONS, buttonsFor, type NormalisedSettings, normaliseSettings, type SlotSettings } from "./slots";
 
 /** The bits of a <select> the inspector uses. */
@@ -56,6 +58,106 @@ export function bindInspector(
 	return show;
 }
 
+/** The bits of an <input> the inspector uses. */
+export interface InputLike {
+	value: string;
+	addEventListener(type: "change", listener: () => void): void;
+}
+
+/** An element the inspector shows, hides or writes text into. */
+export interface ElementLike {
+	hidden: boolean;
+	textContent: string | null;
+}
+
+export type ConnectionElements = {
+	helper: SelectLike;
+	host: InputLike;
+	hostRow: ElementLike;
+	secret: InputLike;
+	secretRow: ElementLike;
+	status: ElementLike;
+};
+
+/** The helper select's value for "another computer, by name or address". */
+const BY_ADDRESS = "address";
+const FOUND = "found:";
+
+function escapeHTML(text: string): string {
+	return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/** The helper select's options: this computer, the helpers found, and one typed by address. */
+export function helperOptionsHTML(found: string[], chosen?: string): string {
+	const names = chosen && !found.includes(chosen) ? [...found, chosen] : found;
+	return (
+		`<option value="">This computer</option>` +
+		names
+			.map((name) => {
+				const label = found.includes(name) ? name : `${name} (not found)`;
+				return `<option value="${escapeHTML(FOUND + name)}">${escapeHTML(label)}</option>`;
+			})
+			.join("") +
+		`<option value="${BY_ADDRESS}">Another computer, by name or address</option>`
+	);
+}
+
+/**
+ * Wires the connection fields to the plugin's global settings (docs/deck-protocol-v2.md §2):
+ * which helper, its address if typed, and the secret. Returns functions that show incoming
+ * settings, the helpers found on the network and the connection status.
+ */
+export function bindConnection(
+	els: ConnectionElements,
+	save: (settings: ConnectionSettings) => void,
+): { showSettings(raw: unknown): void; showHelpers(names: string[]): void; showStatus(status: Status): void } {
+	let current: ConnectionSettings = {};
+	let found: string[] = [];
+	let byAddress = false;
+
+	const render = () => {
+		els.helper.innerHTML = helperOptionsHTML(found, current.instance);
+		els.helper.value = current.instance ? FOUND + current.instance : byAddress || current.host ? BY_ADDRESS : "";
+		els.host.value = current.host ?? "";
+		els.secret.value = current.secret ?? "";
+		const local = els.helper.value === "";
+		els.hostRow.hidden = els.helper.value !== BY_ADDRESS;
+		els.secretRow.hidden = local;
+	};
+	const update = (next: ConnectionSettings) => {
+		current = normaliseConnection(next);
+		render();
+		save(current);
+	};
+
+	els.helper.addEventListener("change", () => {
+		const value = els.helper.value;
+		byAddress = value === BY_ADDRESS;
+		const instance = value.startsWith(FOUND) ? value.slice(FOUND.length) : undefined;
+		update({ instance, host: byAddress ? current.host : undefined, secret: current.secret });
+	});
+	els.host.addEventListener("change", () => update({ host: els.host.value, secret: current.secret }));
+	els.secret.addEventListener("change", () => update({ ...current, secret: els.secret.value }));
+
+	render();
+	return {
+		showSettings(raw) {
+			current = normaliseConnection(raw);
+			byAddress = current.host !== undefined;
+			render();
+		},
+		showHelpers(names) {
+			found = names;
+			render();
+		},
+		showStatus(status) {
+			els.status.textContent = STATUS_TEXT[status] ?? "";
+		},
+	};
+}
+
+const ACTION = "cc.matos.streamdeck.wowbars.slot";
+
 type InspectorGlobals = {
 	document: { getElementById(id: string): unknown };
 	WebSocket: new (url: string) => {
@@ -78,7 +180,20 @@ export function connect(
 	actionInfo: string,
 ): void {
 	const ws = new g.WebSocket(`ws://127.0.0.1:${port}`);
-	const save = (settings: SlotSettings) => ws.send(JSON.stringify({ event: "setSettings", context: uuid, payload: settings }));
+	const send = (message: object) => ws.send(JSON.stringify(message));
+	const save = (settings: SlotSettings) => send({ event: "setSettings", context: uuid, payload: settings });
+	const el = (id: string) => g.document.getElementById(id);
+	const connection = bindConnection(
+		{
+			helper: el("helper") as SelectLike,
+			host: el("host") as InputLike,
+			hostRow: el("host-row") as ElementLike,
+			secret: el("secret") as InputLike,
+			secretRow: el("secret-row") as ElementLike,
+			status: el("status") as ElementLike,
+		},
+		(settings) => send({ event: "setGlobalSettings", context: uuid, payload: settings }),
+	);
 	const apply = bindInspector(
 		g.document.getElementById("bar") as SelectLike,
 		g.document.getElementById("button") as SelectLike,
@@ -89,11 +204,25 @@ export function connect(
 	} catch {
 		apply({});
 	}
-	ws.onopen = () => ws.send(JSON.stringify({ event: registerEvent, uuid }));
+	ws.onopen = () => {
+		send({ event: registerEvent, uuid });
+		send({ event: "getGlobalSettings", context: uuid });
+		// Ask the plugin to look for helpers and report its status.
+		send({ event: "sendToPlugin", context: uuid, action: ACTION, payload: { request: "helpers" } });
+	};
 	ws.onmessage = (ev) => {
 		try {
-			const m = JSON.parse(ev.data) as { event?: string; payload?: { settings?: SlotSettings } };
-			if (m.event === "didReceiveSettings") apply(m.payload?.settings ?? {});
+			const m = JSON.parse(ev.data) as {
+				event?: string;
+				payload?: { settings?: unknown; helpers?: unknown; status?: unknown };
+			};
+			if (m.event === "didReceiveSettings") apply((m.payload?.settings as SlotSettings) ?? {});
+			if (m.event === "didReceiveGlobalSettings") connection.showSettings(m.payload?.settings);
+			if (m.event === "sendToPropertyInspector") {
+				const { helpers, status } = m.payload ?? {};
+				if (Array.isArray(helpers)) connection.showHelpers(helpers.filter((h): h is string => typeof h === "string"));
+				if (typeof status === "string" && status in STATUS_TEXT) connection.showStatus(status as Status);
+			}
 		} catch {
 			/* ignore malformed messages */
 		}

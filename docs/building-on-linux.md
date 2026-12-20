@@ -120,7 +120,7 @@ In network mode the helper also advertises itself over mDNS as "WoW Bars Helper 
 
 If a firewall runs on this computer, open TCP port 47811: `sudo firewall-cmd --add-port=47811/tcp --permanent && sudo firewall-cmd --reload`, or `sudo ufw allow 47811/tcp`. On NixOS, add `networking.firewall.allowedTCPPorts = [ 47811 ];`. mDNS also needs UDP port 5353: `sudo firewall-cmd --add-service=mdns --permanent`, `sudo ufw allow 5353/udp`, or `services.avahi.openFirewall = true;` on NixOS.
 
-The plugin can't connect to a helper on another computer yet. That comes with [#25](https://github.com/amatos/stream-deck-wow-addon/issues/25).
+Then choose the helper in the plugin. See [A Stream Deck on another computer](../README.md#a-stream-deck-on-another-computer) in the README.
 
 ## Troubleshooting
 
