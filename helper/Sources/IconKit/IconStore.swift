@@ -80,6 +80,14 @@ public final class IconStore: @unchecked Sendable {
             return nil
         }
     }
+
+    /// The icon's pixels, extracting it first if needed. For renderers without an image
+    /// framework of their own (DeckCairo on Linux).
+    public func image(for id: Int) -> RGBAImage? {
+        guard let url = png(for: id), let image = try? PNG.Image.decompress(path: url.path) else { return nil }
+        let rgba = image.unpack(as: PNG.RGBA<UInt8>.self)
+        return RGBAImage(width: image.size.x, height: image.size.y, pixels: rgba.flatMap { [$0.r, $0.g, $0.b, $0.a] })
+    }
 }
 
 enum PNGFile {

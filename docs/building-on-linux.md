@@ -2,15 +2,17 @@
 
 The macOS app (`WoWBarsHelper`) and its CoreGraphics renderer (`DeckKit`) need macOS. These helper modules build and test on Linux:
 
-| Module       | What it is                                                                                         |
-| ------------ | -------------------------------------------------------------------------------------------------- |
-| `StripKit`   | Finds and decodes the strip.                                                                       |
-| `IconKit`    | Reads icons from the WoW install (with CascLib) and caches them.                                   |
-| `DeckLink`   | The plugin protocol, the WebSocket server, and what each key shows.                                |
-| `DeckCairo`  | Draws key images with Cairo. Built on Linux only.                                                  |
-| `X11Capture` | Finds WoW's window and captures it on X11 and XWayland (libxcb with MIT-SHM). Built on Linux only. |
+| Module         | What it is                                                                                                |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `StripKit`     | Finds and decodes the strip.                                                                              |
+| `IconKit`      | Reads icons from the WoW install (with CascLib) and caches them.                                          |
+| `DeckLink`     | The plugin protocol, the WebSocket server, and what each key shows.                                       |
+| `DeckCairo`    | Draws key images with Cairo. Built on Linux only.                                                         |
+| `X11Capture`   | Finds WoW's window and captures it on X11 and XWayland (libxcb with MIT-SHM). Built on Linux only.        |
+| `UInputKeys`   | Sends the bindings to WoW through a /dev/uinput virtual keyboard. Built on Linux only.                    |
+| `WoWBarsLinux` | The Linux helper, `wowbars-helper`: a headless program that joins the modules above. Built on Linux only. |
 
-A Linux helper app doesn't exist yet. It's tracked in [#20](https://github.com/amatos/stream-deck-wow-addon/issues/20).
+The Linux helper is tracked in [#20](https://github.com/amatos/stream-deck-wow-addon/issues/20). See [Running the helper](#running-the-helper).
 
 ## With Nix
 
@@ -68,6 +70,37 @@ The helper sends WoW's bindings through a virtual keyboard on `/dev/uinput`, so 
   Then run `sudo udevadm control --reload && sudo udevadm trigger`, or reboot.
 
 Check with `ls -l /dev/uinput` (and `getfacl /dev/uinput` for the `uaccess` route). Keys from the virtual keyboard go to the focused window, so the helper sends them only while WoW's window has focus.
+
+## Running the helper
+
+`wowbars-helper` has no window. It captures WoW's window, serves key images to the Stream Deck plugin on `127.0.0.1:47811`, and sends the plugin's key presses to WoW. It needs an X display (X11, or XWayland under a Wayland desktop) and access to `/dev/uinput`.
+
+Build and run it from the repository root:
+
+```sh
+swift build -c release --package-path helper --product wowbars-helper
+helper/.build/release/wowbars-helper
+```
+
+It logs to standard error: the X display, WoW's window, the strip's state, the install it reads icons from, plugin connections, and presses it didn't send. It caches icons in `~/.cache/wowbars-helper/icons/`, with one folder per client version.
+
+To start it with your desktop session, use a systemd user service. Copy the binary to `~/.local/bin/`, then create `~/.config/systemd/user/wowbars-helper.service`:
+
+```ini
+[Unit]
+Description=WoW Bars Helper
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/wowbars-helper
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target
+```
+
+Then run `systemctl --user enable --now wowbars-helper` and read the log with `journalctl --user -u wowbars-helper`. The service needs `DISPLAY`. KDE Plasma passes it to user services. Check with `systemctl --user show-environment`. If it is missing, run `systemctl --user import-environment DISPLAY` when the session starts.
 
 ## Troubleshooting
 

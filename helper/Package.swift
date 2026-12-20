@@ -59,6 +59,7 @@ var targets: [Target] = [
         .library(name: "DeckCairo", targets: ["DeckCairo"]),
         .library(name: "X11Capture", targets: ["X11Capture"]),
         .library(name: "UInputKeys", targets: ["UInputKeys"]),
+        .executable(name: "wowbars-helper", targets: ["WoWBarsLinux"]),
     ]
     targets += [
         // The system Cairo library. Text goes through Cairo's fontconfig and FreeType backends.
@@ -77,6 +78,12 @@ var targets: [Target] = [
         .target(name: "CUInput"),
         .target(name: "UInputKeys", dependencies: ["CUInput", "StripKit"]),
         .testTarget(name: "UInputKeysTests", dependencies: ["UInputKeys", "StripKit"]),
+        // The Linux helper: headless, run from a terminal or as a systemd user service.
+        .executableTarget(
+            name: "WoWBarsLinux",
+            dependencies: ["StripKit", "IconKit", "DeckLink", "DeckCairo", "X11Capture", "UInputKeys"]
+        ),
+        .testTarget(name: "WoWBarsLinuxTests", dependencies: ["WoWBarsLinux", "DeckLink", "StripKit"]),
     ]
 #endif
 
