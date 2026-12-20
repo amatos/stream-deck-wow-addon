@@ -43,6 +43,15 @@ To update it, copy the same files from a newer release tag without editing them.
 
 **What we use it for.** The WebSocket server the Stream Deck plugin connects to. It runs on macOS and Linux, where Apple's Network framework doesn't exist.
 
+## Swift Crypto — helper app
+
+- **Author:** Apple and the Swift Crypto project authors
+- **Source:** <https://github.com/apple/swift-crypto>
+- **Version:** pinned in [`helper/Package.resolved`](helper/Package.resolved)
+- **License:** Apache 2.0. It brings in [swift-asn1](https://github.com/apple/swift-asn1) (Apache 2.0). On Linux it builds a vendored copy of [BoringSSL](https://boringssl.googlesource.com/boringssl) (Apache 2.0).
+
+**What we use it for.** HMAC-SHA256 and scrypt for protocol version 2 ([`docs/deck-protocol-v2.md`](docs/deck-protocol-v2.md)). On macOS it uses Apple's CryptoKit; on Linux it provides the same API.
+
 ## Stream Deck plugin dependencies
 
 The plugin bundles its npm runtime dependencies. `make dist-plugin` collects their license texts into `THIRD_PARTY_LICENSES` inside the built plugin.

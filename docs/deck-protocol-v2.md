@@ -144,7 +144,7 @@ The helper sends that slot's keybind (strip format §9) to the WoW process. The 
 
 ## 9. Test vectors
 
-[`deck-protocol-vectors.json`](deck-protocol-vectors.json) holds a fixed secret, salt and nonces with the expected `K`, `Mc`, `Ms`, `S` and three envelopes. The Swift and TypeScript tests must both reproduce every value. Node's `crypto` generated them, and OpenSSL 3.5 reproduced them independently. When the code lands, each package's tests get a copy. A check like `make fixtures-check` keeps the copies equal to this file.
+[`deck-protocol-vectors.json`](deck-protocol-vectors.json) holds a fixed secret, salt and nonces with the expected `K`, `Mc`, `Ms`, `S` and three envelopes. Node's `crypto` generated them, and OpenSSL 3.5 reproduced them independently. The Swift tests (`helper/Tests/DeckLinkTests/DeckAuthTests.swift`) and the TypeScript tests (`plugin/test/auth.test.ts`) both read this file and reproduce every value. There are no copies, so the two can't drift apart.
 
 ## 10. Security notes
 

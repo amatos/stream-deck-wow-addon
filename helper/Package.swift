@@ -2,6 +2,7 @@
 import PackageDescription
 
 let png: Target.Dependency = .product(name: "PNG", package: "swift-png")
+let crypto: [Target.Dependency] = ["Crypto", "CryptoExtras"].map { .product(name: $0, package: "swift-crypto") }
 let nio: [Target.Dependency] = ["NIOCore", "NIOPosix", "NIOHTTP1", "NIOWebSocket"].map {
     .product(name: $0, package: "swift-nio")
 }
@@ -48,10 +49,10 @@ var targets: [Target] = [
     // Icons: BLP decoding, install discovery, reading files by ID and the PNG cache.
     .target(name: "IconKit", dependencies: ["CascBridge", png]),
     // The helper <-> plugin protocol and the WebSocket server.
-    .target(name: "DeckLink", dependencies: ["StripKit"] + nio),
+    .target(name: "DeckLink", dependencies: ["StripKit"] + nio + crypto),
     .testTarget(name: "StripKitTests", dependencies: ["StripKit", png], resources: [.copy("Fixtures")]),
     .testTarget(name: "IconKitTests", dependencies: ["IconKit", png]),
-    .testTarget(name: "DeckLinkTests", dependencies: ["DeckLink", "StripKit"] + nio),
+    .testTarget(name: "DeckLinkTests", dependencies: ["DeckLink", "StripKit"] + nio + crypto),
 ]
 
 #if os(Linux)
@@ -115,6 +116,8 @@ let package = Package(
         .package(url: "https://github.com/tayloraswift/swift-png", from: "4.5.3"),
         // The WebSocket server, on macOS and Linux.
         .package(url: "https://github.com/apple/swift-nio", from: "2.106.1"),
+        // HMAC-SHA256 and scrypt for protocol version 2, on macOS and Linux.
+        .package(url: "https://github.com/apple/swift-crypto", from: "5.4.0"),
     ],
     targets: targets,
     cxxLanguageStandard: .cxx17
