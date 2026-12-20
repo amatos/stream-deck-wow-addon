@@ -2,32 +2,38 @@ import Foundation
 
 /// Finds a WoW client running under Wine (Linux).
 ///
-/// Wine maps a program's .exe file into memory, so `/proc/<pid>/maps` names the file's real
-/// path, inside whatever Wine prefix it was installed to:
-/// ".../drive_c/Program Files (x86)/World of Warcraft/_retail_/Wow.exe". Passing that path
-/// to `WoWInstall.locate(appBundle:)` gives the install, the same as for a macOS app bundle.
+/// Wine (and Proton) start the client with its Windows path as the first command-line
+/// argument ("C:\...\_retail_\Wow.exe") and its working directory set to the flavour folder,
+/// so `/proc/<pid>/cwd` is the real folder inside the Wine prefix:
+/// ".../drive_c/Program Files (x86)/World of Warcraft/_retail_". Joining the two gives the
+/// client's path, and `WoWInstall.locate(appBundle:)` finds the install from it, the same as
+/// for a macOS app bundle. (`/proc/<pid>/maps` doesn't help: Proton doesn't map the .exe as a
+/// file.)
 public enum WineClient {
     /// The path of the first running WoW client's .exe, or nil if none is running.
-    /// Processes whose maps can't be read (other users') are skipped.
+    /// Processes that can't be read (other users') are skipped.
     public static func executable(proc: URL = URL(fileURLWithPath: "/proc"), fileManager: FileManager = .default) -> URL? {
         let pids = ((try? fileManager.contentsOfDirectory(atPath: proc.path)) ?? []).compactMap(Int.init).sorted()
         for pid in pids {
-            let maps = proc.appendingPathComponent("\(pid)/maps")
-            guard let text = try? String(contentsOf: maps, encoding: .utf8) else { continue }
-            if let path = text.split(separator: "\n").lazy.compactMap(mappedPath).first(where: isClient) {
-                return URL(fileURLWithPath: path)
-            }
+            let dir = proc.appendingPathComponent(String(pid))
+            guard let cmdline = try? Data(contentsOf: dir.appendingPathComponent("cmdline")),
+                let name = executableName(cmdline),
+                let cwd = try? fileManager.destinationOfSymbolicLink(atPath: dir.appendingPathComponent("cwd").path)
+            else { continue }
+            let path = URL(fileURLWithPath: cwd).appendingPathComponent(name).path
+            if isClient(path), fileManager.fileExists(atPath: path) { return URL(fileURLWithPath: path) }
         }
         return nil
     }
 
-    /// The file path of one maps line ("address perms offset dev inode path"), if it has one.
-    /// The path is the rest of the line, so it may contain spaces.
-    static func mappedPath(_ line: Substring) -> String? {
-        let fields = line.split(separator: " ", maxSplits: 5, omittingEmptySubsequences: true)
-        guard fields.count == 6 else { return nil }
-        let path = fields[5].trimmingCharacters(in: .whitespaces)
-        return path.hasPrefix("/") ? path : nil
+    /// The file name of the program, from the first NUL-separated argument. Wine passes a
+    /// Windows path, so both separators count.
+    static func executableName(_ cmdline: Data) -> String? {
+        guard let first = cmdline.split(separator: 0, omittingEmptySubsequences: false).first,
+            let arg = String(bytes: first, encoding: .utf8),
+            let name = arg.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last
+        else { return nil }
+        return String(name)
     }
 
     /// A client is a Wow*.exe in a flavour folder ("_retail_", "_classic_era_" and so on).

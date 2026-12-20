@@ -4,40 +4,68 @@ import Testing
 @testable import IconKit
 
 @Suite struct WineClientTests {
-    static let exe = "/home/player/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft/_retail_/Wow.exe"
-
-    /// A fake /proc: one directory per pid, each with the given maps text (nil: no maps file).
-    func proc(_ processes: [String: String?]) throws -> URL {
+    /// A temporary folder holding a fake /proc and a fake WoW install
+    /// (".../World of Warcraft/_retail_/Wow.exe" with a .build.info).
+    struct Fixture {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        for (name, maps) in processes {
-            let dir = root.appendingPathComponent(name)
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            if let maps { try maps.write(to: dir.appendingPathComponent("maps"), atomically: true, encoding: .utf8) }
+        var proc: URL { root.appendingPathComponent("proc") }
+        var install: URL { root.appendingPathComponent("drive_c/Program Files (x86)/World of Warcraft") }
+        var flavour: String { install.appendingPathComponent("_retail_").path }
+        var exe: String { flavour + "/Wow.exe" }
+
+        init() throws {
+            try FileManager.default.createDirectory(atPath: flavour, withIntermediateDirectories: true)
+            try Data().write(to: URL(fileURLWithPath: exe))
+            try "Branch!STRING:0|Active!DEC:1|Version!STRING:0|Product!STRING:0\nus|1|11.2.7.65000|wow\n"
+                .write(to: install.appendingPathComponent(".build.info"), atomically: true, encoding: .utf8)
+            try FileManager.default.createDirectory(at: proc, withIntermediateDirectories: true)
         }
-        return root
+
+        /// Adds /proc/<pid> with a NUL-separated cmdline file and a cwd symlink (either may be left out).
+        func add(_ pid: String, cmdline: [String]? = nil, cwd: String? = nil) throws {
+            let dir = proc.appendingPathComponent(pid)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            if let cmdline {
+                try Data(cmdline.map { $0 + "\0" }.joined().utf8).write(to: dir.appendingPathComponent("cmdline"))
+            }
+            if let cwd {
+                try FileManager.default.createSymbolicLink(
+                    atPath: dir.appendingPathComponent("cwd").path, withDestinationPath: cwd)
+            }
+        }
+
+        func remove() { try? FileManager.default.removeItem(at: root) }
     }
 
-    func line(_ path: String) -> String {
-        "140000000-140001000 r--p 00000000 103:02 4456789                    \(path)"
-    }
+    static let windowsExe = #"C:\Program Files (x86)\World of Warcraft\_retail_\Wow.exe"#
 
     @Test func findsTheClientInsideAWinePrefix() throws {
-        let root = try proc([
-            "self": nil,
-            "7": line("/usr/lib/libc.so.6"),
-            "4242": [line("/usr/bin/wine64-preloader"), "7ffd0000-7ffd2000 rw-p 00000000 00:00 0  [stack]", line(Self.exe)]
-                .joined(separator: "\n"),
-            "9000": nil,
-        ])
-        defer { try? FileManager.default.removeItem(at: root) }
-        #expect(WineClient.executable(proc: root)?.path == Self.exe)
+        let f = try Fixture()
+        defer { f.remove() }
+        try f.add("self", cmdline: ["zsh"], cwd: "/")
+        try f.add("7", cmdline: ["/usr/lib/systemd/systemd"], cwd: "/")
+        try f.add("9000")
+        // Proton's voice proxy runs from the flavour folder, but its .exe lives in Utils.
+        try f.add("4100", cmdline: ["./Utils/WowVoiceProxy.exe"], cwd: f.flavour)
+        #expect(WineClient.executable(proc: f.proc) == nil)
+
+        try f.add("4242", cmdline: [Self.windowsExe, "-launcherlogin", "-uid", "wow"], cwd: f.flavour)
+        #expect(WineClient.executable(proc: f.proc)?.path == f.exe)
     }
 
     @Test func findsNothingWithoutAClient() throws {
-        let root = try proc(["1": line("/usr/lib/systemd/systemd"), "2": ""])
-        defer { try? FileManager.default.removeItem(at: root) }
-        #expect(WineClient.executable(proc: root) == nil)
-        #expect(WineClient.executable(proc: root.appendingPathComponent("missing")) == nil)
+        let f = try Fixture()
+        defer { f.remove() }
+        try f.add("1", cmdline: ["/usr/lib/systemd/systemd"], cwd: "/")
+        try f.add("2", cmdline: [])
+        #expect(WineClient.executable(proc: f.proc) == nil)
+        #expect(WineClient.executable(proc: f.root.appendingPathComponent("missing")) == nil)
+    }
+
+    @Test func readsTheProgramNameFromWindowsAndUnixPaths() {
+        #expect(WineClient.executableName(Data((Self.windowsExe + "\0-uid\0wow\0").utf8)) == "Wow.exe")
+        #expect(WineClient.executableName(Data("./Utils/WowVoiceProxy.exe\0".utf8)) == "WowVoiceProxy.exe")
+        #expect(WineClient.executableName(Data()) == nil)
     }
 
     @Test func recognisesClientsByNameAndFlavourFolder() {
@@ -49,21 +77,11 @@ import Testing
         #expect(!WineClient.isClient("/x/World of Warcraft/_retail_/Wow.dll"))
     }
 
-    @Test func readsPathsWithSpacesAndSkipsAnonymousMappings() {
-        #expect(WineClient.mappedPath(Substring(line(Self.exe))) == Self.exe)
-        #expect(WineClient.mappedPath("7ffd0000-7ffd2000 rw-p 00000000 00:00 0  [stack]") == nil)
-        #expect(WineClient.mappedPath("7ffd0000-7ffd2000 rw-p 00000000 00:00 0") == nil)
-    }
-
     @Test func theExecutableLocatesTheInstall() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: root.appendingPathComponent("_retail_"), withIntermediateDirectories: true)
-        try "Branch!STRING:0|Active!DEC:1|Version!STRING:0|Product!STRING:0\nus|1|11.2.7.65000|wow\n"
-            .write(to: root.appendingPathComponent(".build.info"), atomically: true, encoding: .utf8)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let install = try #require(WoWInstall.locate(appBundle: root.appendingPathComponent("_retail_/Wow.exe")))
-        #expect(install.root.path == root.path)
+        let f = try Fixture()
+        defer { f.remove() }
+        let install = try #require(WoWInstall.locate(appBundle: URL(fileURLWithPath: f.exe)))
+        #expect(install.root.path == f.install.path)
         #expect(install.product == "wow")
         #expect(install.version == "11.2.7.65000")
     }
