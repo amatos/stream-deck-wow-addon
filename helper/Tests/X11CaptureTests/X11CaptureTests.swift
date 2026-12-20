@@ -59,15 +59,16 @@ import Testing
 /// into a window of its own, then finds, captures and decodes it.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["DISPLAY"] != nil, "needs an X display"))
 struct X11CaptureDisplayTests {
-    static let wmClass = "wowbars-test.exe"
+    /// Each test gets its own class: tests run in parallel, and findWindow picks the largest match.
+    let wmClass = "wowbars-test-\(UUID().uuidString.prefix(8)).exe"
 
     @Test func capturesAndDecodesAStripInAWindow() throws {
         let strip = try fixture()
-        let window = try TestWindow(width: 200, height: 120, wmClass: Self.wmClass)
+        let window = try TestWindow(width: 200, height: 120, wmClass: wmClass)
         try window.draw(strip, x: 30, y: 40)
 
         let capture = try X11Capture()
-        let found = try #require(capture.findWindow(wmClass: Self.wmClass))
+        let found = try #require(capture.findWindow(wmClass: wmClass))
         #expect(found.id == window.id)
         #expect((found.width, found.height) == (200, 120))
         #expect(capture.findWindow(wmClass: "no-such-class.exe") == nil)
@@ -84,9 +85,9 @@ struct X11CaptureDisplayTests {
     }
 
     @Test func reportsFocusAndNumLock() throws {
-        let window = try TestWindow(width: 50, height: 50, wmClass: Self.wmClass)
+        let window = try TestWindow(width: 50, height: 50, wmClass: wmClass)
         let capture = try X11Capture()
-        let found = try #require(capture.findWindow(wmClass: Self.wmClass))
+        let found = try #require(capture.findWindow(wmClass: wmClass))
         // A window manager (KWin on XWayland) may refuse the request or take focus back at any
         // moment, so the positive check runs only in CI, where Xvfb has no window manager.
         let focused = window.focus()
