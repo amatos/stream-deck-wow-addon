@@ -55,6 +55,8 @@ jobs:
     container: swift:6.4-noble
     steps:
       - uses: actions/checkout@v7
+      - name: Cairo, zlib and a font for the key renderer
+        run: apt-get update -q && apt-get install -y -q --no-install-recommends libcairo2-dev zlib1g-dev pkg-config fonts-dejavu-core
       - name: Toolchain
         run: swift --version
       - name: Tests

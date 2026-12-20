@@ -8,7 +8,7 @@
     let
       # The helper uses ScreenCaptureKit and the plugin targets the macOS
       # Stream Deck app, so only macOS can build and run everything. The Linux
-      # shells cover the addon and the plugin, which don't need macOS.
+      # shells cover the addon, the plugin and the helper's cross-platform modules.
       systems = [
         "aarch64-darwin"
         "x86_64-darwin"
@@ -53,12 +53,21 @@
                 '';
               }
             else
-              # NixOS and other Linux: the addon and plugin targets work; the helper's need macOS.
+              # NixOS and other Linux: the addon and plugin targets work, and the helper's
+              # cross-platform modules build with `swift test --package-path helper`. pkg-config
+              # finds Cairo (with libXdmcp, which its .pc file requires) and zlib.
               pkgs.mkShellNoCC {
-                inherit packages;
+                packages = packages ++ [
+                  pkgs.cairo
+                  pkgs.pkg-config
+                  pkgs.swift
+                  pkgs.swiftpm
+                  pkgs.libxdmcp
+                  pkgs.zlib
+                ];
 
                 shellHook = ''
-                  echo "note: the helper (helper-*, dist) needs macOS; addon, fixtures and plugin targets work here" >&2
+                  echo "note: the macOS helper app (helper-*, dist) needs macOS; addon, fixtures, plugin and swift test --package-path helper work here" >&2
                 '';
               };
         }

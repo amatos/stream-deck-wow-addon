@@ -83,16 +83,28 @@ public final class IconStore: @unchecked Sendable {
 }
 
 enum PNGFile {
-    struct WriteError: Error {}
-
     /// Writes an RGBA image as a PNG file.
     static func write(_ image: RGBAImage, to url: URL) throws {
-        let pixels = stride(from: 0, to: image.pixels.count, by: 4).map {
-            PNG.RGBA(image.pixels[$0], image.pixels[$0 + 1], image.pixels[$0 + 2], image.pixels[$0 + 3])
+        try Data(image.png()).write(to: url)
+    }
+}
+
+extension RGBAImage {
+    /// The image encoded as PNG.
+    public func png() throws -> [UInt8] {
+        let rgba = stride(from: 0, to: pixels.count, by: 4).map {
+            PNG.RGBA(pixels[$0], pixels[$0 + 1], pixels[$0 + 2], pixels[$0 + 3])
         }
-        let png = PNG.Image(
-            packing: pixels, size: (x: image.width, y: image.height),
+        let image = PNG.Image(
+            packing: rgba, size: (x: width, y: height),
             layout: .init(format: .rgba8(palette: [], fill: nil)))
-        guard try png.compress(path: url.path) != nil else { throw WriteError() }
+        var bytes = Bytes()
+        try image.compress(stream: &bytes)
+        return bytes.data
+    }
+
+    private struct Bytes: PNG.BytestreamDestination {
+        var data: [UInt8] = []
+        mutating func write(_ buffer: [UInt8]) -> Void? { data += buffer }
     }
 }

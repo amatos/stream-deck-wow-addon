@@ -6,6 +6,14 @@ let nio: [Target.Dependency] = ["NIOCore", "NIOPosix", "NIOHTTP1", "NIOWebSocket
     .product(name: $0, package: "swift-nio")
 }
 
+// On Linux zlib comes through pkg-config, which also finds it outside /usr (as on NixOS).
+// On macOS it is in the SDK.
+#if os(Linux)
+    let zlib: [Target.Dependency] = ["CZlib"]
+#else
+    let zlib: [Target.Dependency] = []
+#endif
+
 // Builds on every platform: the strip decoder, icon extraction and the plugin link.
 var products: [Product] = [
     .library(name: "StripKit", targets: ["StripKit"]),
@@ -18,6 +26,7 @@ var targets: [Target] = [
     // CascLib (vendored, MIT) plus a small C bridge, for reading the local WoW install.
     .target(
         name: "CascBridge",
+        dependencies: zlib,
         path: "Vendor/CascLib",
         exclude: ["LICENSE", "VERSION", "src/overwatch/cmf-key.cpp"],
         sources: ["src", "bridge"],
@@ -42,8 +51,22 @@ var targets: [Target] = [
     .target(name: "DeckLink", dependencies: ["StripKit"] + nio),
     .testTarget(name: "StripKitTests", dependencies: ["StripKit", png], resources: [.copy("Fixtures")]),
     .testTarget(name: "IconKitTests", dependencies: ["IconKit", png]),
-    .testTarget(name: "DeckLinkTests", dependencies: ["DeckLink"] + nio),
+    .testTarget(name: "DeckLinkTests", dependencies: ["DeckLink", "StripKit"] + nio),
 ]
+
+#if os(Linux)
+    products += [
+        .library(name: "DeckCairo", targets: ["DeckCairo"])
+    ]
+    targets += [
+        // The system Cairo library. Text goes through Cairo's fontconfig and FreeType backends.
+        .systemLibrary(name: "CZlib", pkgConfig: "zlib", providers: [.apt(["zlib1g-dev"])]),
+        .systemLibrary(name: "CCairo", pkgConfig: "cairo", providers: [.apt(["libcairo2-dev"])]),
+        // Stream Deck key images on Linux, drawn with Cairo to match DeckKit.
+        .target(name: "DeckCairo", dependencies: ["CCairo", "DeckLink", "IconKit"]),
+        .testTarget(name: "DeckCairoTests", dependencies: ["DeckCairo", "DeckLink", "IconKit", "StripKit", png]),
+    ]
+#endif
 
 // The rest still uses Apple frameworks (CoreGraphics, AppKit), so it builds on macOS only.
 #if os(macOS)
@@ -52,15 +75,15 @@ var targets: [Target] = [
         .library(name: "DeckKit", targets: ["DeckKit"]),
     ]
     targets += [
-        // Stream Deck key images.
-        .target(name: "DeckKit", dependencies: ["StripKit"]),
+        // Stream Deck key images, drawn with CoreGraphics and CoreText.
+        .target(name: "DeckKit", dependencies: ["DeckLink"]),
         // The macOS app: capture, settings window, Dock / menu bar presentation.
         .executableTarget(
             name: "WoWBarsHelper",
             dependencies: ["StripKit", "IconKit", "DeckKit", "DeckLink"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
-        .testTarget(name: "DeckKitTests", dependencies: ["DeckKit", "StripKit"]),
+        .testTarget(name: "DeckKitTests", dependencies: ["DeckKit", "DeckLink", "StripKit"]),
     ]
 #endif
 
