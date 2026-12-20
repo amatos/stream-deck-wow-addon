@@ -1,3 +1,4 @@
+import AvahiAdvertiser
 import DeckLink
 import Dispatch
 import Foundation
@@ -61,9 +62,13 @@ default:
 let network = arguments == ["--network"]
 let helper = Helper(secret: network ? loadOrCreateSecret() : nil)
 helper.start()
+// In network mode, plugins on other computers find the helper through mDNS.
+let advertiser = network ? AvahiAdvertiser(port: DeckMessage.defaultPort) : nil
 if network {
     logLine("WoW Bars Helper: waiting for Stream Deck plugins on port \(DeckMessage.defaultPort), on every network")
     logLine("Plugins on other computers need the secret. Show it with: wowbars-helper secret")
+    advertiser?.onNotice = { logLine($0) }
+    advertiser?.start()
 } else {
     logLine("WoW Bars Helper: waiting for the Stream Deck plugin on 127.0.0.1:\(DeckMessage.defaultPort)")
 }
@@ -73,6 +78,7 @@ let signals = [SIGINT, SIGTERM].map { number in
     signal(number, SIG_IGN)
     let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
     source.setEventHandler {
+        advertiser?.stop()
         helper.stop()
         exit(0)
     }
