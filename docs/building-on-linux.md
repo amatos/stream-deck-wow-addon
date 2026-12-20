@@ -1,0 +1,64 @@
+# Building the helper on Linux
+
+The macOS app (`WoWBarsHelper`) and its CoreGraphics renderer (`DeckKit`) need macOS. These helper modules build and test on Linux:
+
+| Module      | What it is                                                          |
+| ----------- | ------------------------------------------------------------------- |
+| `StripKit`  | Finds and decodes the strip.                                        |
+| `IconKit`   | Reads icons from the WoW install (with CascLib) and caches them.    |
+| `DeckLink`  | The plugin protocol, the WebSocket server, and what each key shows. |
+| `DeckCairo` | Draws key images with Cairo. Built on Linux only.                   |
+
+A Linux helper app doesn't exist yet. It's tracked in [#20](https://github.com/amatos/stream-deck-wow-addon/issues/20).
+
+## With Nix
+
+The flake's Linux shell (x86_64 and aarch64) has everything needed:
+
+```sh
+nix develop          # or `direnv allow` once
+swift test --package-path helper
+```
+
+The shell provides:
+
+- Swift and SwiftPM. nixpkgs packages SwiftPM separately from `swift`, and `swift build` fails without it.
+- Cairo and pkg-config.
+- zlib, for CascLib.
+- libXdmcp, only because Cairo's pkg-config file requires it.
+
+It also has the addon and plugin tools (LuaJIT with busted, Node.js and Python).
+
+## Without Nix
+
+Install these, with their development headers:
+
+| Requirement                  | Version                                                           | Tested with                                     | Debian / Ubuntu package |
+| ---------------------------- | ----------------------------------------------------------------- | ----------------------------------------------- | ----------------------- |
+| Swift toolchain with SwiftPM | 6.4 or later (the pinned swift-collections needs Swift 6.4 tools) | 6.4.4 (CI), 6.4.0 (Nix)                         | [swift.org][swift]      |
+| Cairo                        | Any current release. The renderer uses only long-standing APIs.   | 1.18.0 (Ubuntu 24.04), 1.18.6 (NixOS)           | `libcairo2-dev`         |
+| zlib                         | Any current release                                               | 1.3 (Ubuntu 24.04), 1.3.2 (NixOS)               | `zlib1g-dev`            |
+| pkg-config or pkgconf        | Any                                                               | pkgconf 1.8.1 (Ubuntu 24.04), pkg-config 0.29.2 | `pkg-config`            |
+| A sans-serif font            | Any, through fontconfig. Used for the count digits.               | DejaVu Sans 2.37 (Ubuntu 24.04), Noto Sans Bold | `fonts-dejavu-core`     |
+
+Cairo pulls in fontconfig and FreeType, which draw the count text. On Ubuntu 24.04 these were fontconfig 2.15.0 and FreeType 2.13.2, and on NixOS fontconfig 2.18.3 and FreeType 26.6.20 (its pkg-config version).
+
+On Debian or Ubuntu:
+
+```sh
+sudo apt-get install libcairo2-dev zlib1g-dev pkg-config fonts-dejavu-core
+swift test --package-path helper
+```
+
+On other distributions, install the Cairo, zlib and pkg-config development packages under their local names. CI runs the same tests in the `swift:6.4-noble` container on every pull request (`.github/workflows/ci.yml`, job "Helper on Linux").
+
+## Troubleshooting
+
+| Error                                                                       | Cause and fix                                                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unknown or missing subcommand 'swift-build'`                               | The Swift toolchain has no SwiftPM. On Nix, use the flake's shell or add `swiftpm`. Elsewhere, install the full toolchain from swift.org.                                                                                                                                         |
+| `'zlib.h' file not found`, or `couldn't find pc file for cairo` (or `zlib`) | The development package or pkg-config is missing. SwiftPM finds Cairo and zlib only through pkg-config. It runs clang in a clean environment, so setting `CPATH` or `C_INCLUDE_PATH` doesn't help. Install the packages, or set `PKG_CONFIG_PATH` if they're in an unusual place. |
+| `couldn't find pc file for xdmcp`                                           | Cairo's pkg-config file requires libXdmcp's. Install its development package (`libxdmcp-dev`, or `libxdmcp` on Nix).                                                                                                                                                              |
+| `countIsDrawnBottomRightWithAnOutline` fails                                | No font for fontconfig's `sans-serif`, so no count digits are drawn. Install a font such as `fonts-dejavu-core`.                                                                                                                                                                  |
+
+[swift]: https://www.swift.org/install/linux/
