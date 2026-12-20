@@ -56,7 +56,8 @@ var targets: [Target] = [
 
 #if os(Linux)
     products += [
-        .library(name: "DeckCairo", targets: ["DeckCairo"])
+        .library(name: "DeckCairo", targets: ["DeckCairo"]),
+        .library(name: "X11Capture", targets: ["X11Capture"]),
     ]
     targets += [
         // The system Cairo library. Text goes through Cairo's fontconfig and FreeType backends.
@@ -65,6 +66,11 @@ var targets: [Target] = [
         // Stream Deck key images on Linux, drawn with Cairo to match DeckKit.
         .target(name: "DeckCairo", dependencies: ["CCairo", "DeckLink", "IconKit"]),
         .testTarget(name: "DeckCairoTests", dependencies: ["DeckCairo", "DeckLink", "IconKit", "StripKit", png]),
+        // libxcb and its MIT-SHM extension, for window capture on X11 and XWayland.
+        .systemLibrary(name: "CXCB", pkgConfig: "xcb-shm", providers: [.apt(["libxcb-shm0-dev"])]),
+        // Captures WoW's window on X11 and XWayland.
+        .target(name: "X11Capture", dependencies: ["CXCB", "StripKit"]),
+        .testTarget(name: "X11CaptureTests", dependencies: ["X11Capture", "CXCB", "StripKit", png]),
     ]
 #endif
 

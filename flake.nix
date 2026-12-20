@@ -55,10 +55,11 @@
             else
               # NixOS and other Linux: the addon and plugin targets work, and the helper's
               # cross-platform modules build with `swift test --package-path helper`. pkg-config
-              # finds Cairo (with libXdmcp, which its .pc file requires) and zlib.
+              # finds Cairo (with libXdmcp, which its .pc file requires), libxcb and zlib.
               pkgs.mkShellNoCC {
                 packages = packages ++ [
                   pkgs.cairo
+                  pkgs.libxcb
                   pkgs.pkg-config
                   pkgs.swift
                   pkgs.swiftpm
