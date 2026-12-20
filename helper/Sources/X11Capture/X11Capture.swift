@@ -89,6 +89,54 @@ public final class X11Capture {
         return try body(pixels)
     }
 
+    /// Whether Num Lock is on, from the keyboard's modifier state, or nil if it can't be read.
+    /// (XWayland doesn't update the keyboard LEDs, but it does keep the modifier state.)
+    public func isNumLockOn() -> Bool? {
+        guard let mask = numLockMask(),
+            let reply = xcb_query_pointer_reply(connection, xcb_query_pointer(connection, root), nil)
+        else { return nil }
+        defer { free(reply) }
+        return reply.pointee.mask & mask != 0
+    }
+
+    /// The modifier bit Num Lock is mapped to (usually Mod2): the modifier whose keys include
+    /// the key that produces the Num_Lock keysym.
+    private func numLockMask() -> UInt16? {
+        let setup = xcb_get_setup(connection)!.pointee
+        let first = setup.min_keycode
+        let count = UInt8(setup.max_keycode - first + 1)
+        guard
+            let keys = xcb_get_keyboard_mapping_reply(
+                connection, xcb_get_keyboard_mapping(connection, first, count), nil)
+        else { return nil }
+        defer { free(keys) }
+        let perKey = Int(keys.pointee.keysyms_per_keycode)
+        let syms = UnsafeBufferPointer(
+            start: xcb_get_keyboard_mapping_keysyms(keys), count: Int(xcb_get_keyboard_mapping_keysyms_length(keys)))
+        let numLockKeys = Set(
+            syms.indices.filter { syms[$0] == Self.numLockKeysym }.map { xcb_keycode_t(Int(first) + $0 / perKey) })
+        guard
+            let mods = xcb_get_modifier_mapping_reply(connection, xcb_get_modifier_mapping(connection), nil)
+        else { return nil }
+        defer { free(mods) }
+        let codes = UnsafeBufferPointer(
+            start: xcb_get_modifier_mapping_keycodes(mods), count: Int(xcb_get_modifier_mapping_keycodes_length(mods)))
+        return Self.modifierMask(keycodes: Array(codes), perModifier: Int(mods.pointee.keycodes_per_modifier), matching: numLockKeys)
+    }
+
+    /// Whether X's keyboard focus is on `window`, inside it, or on the frame around it. Keys
+    /// from the virtual keyboard go to whatever has focus, so the helper sends none otherwise.
+    public func hasFocus(_ window: Window) -> Bool {
+        guard let reply = xcb_get_input_focus_reply(connection, xcb_get_input_focus(connection), nil) else {
+            return false
+        }
+        let focus = reply.pointee.focus
+        free(reply)
+        // None (0) and PointerRoot (1) aren't windows.
+        guard focus > 1, focus != root else { return false }
+        return Self.related(focus, window.id, root: root, parent: parent(of:))
+    }
+
     // MARK: Pure helpers (tested without a display)
 
     /// WM_CLASS holds two NUL-terminated strings, the instance and the class. Lowercased.
@@ -99,6 +147,31 @@ public final class X11Capture {
     /// Wine creates small helper windows with the same class (an IME window, 1x1 ones).
     static func largest(_ windows: [Window]) -> Window? {
         windows.max { $0.width * $0.height < $1.width * $1.height }
+    }
+
+    static let numLockKeysym: xcb_keysym_t = 0xFF7F
+
+    /// The mask of the first modifier (Shift, Lock, Control, Mod1...Mod5) whose keycodes include
+    /// one of `matching`. The modifier map lists `perModifier` keycodes per modifier.
+    static func modifierMask(keycodes: [UInt8], perModifier: Int, matching: Set<UInt8>) -> UInt16? {
+        guard perModifier > 0 else { return nil }
+        for modifier in 0..<8 where keycodes.count >= (modifier + 1) * perModifier {
+            let slice = keycodes[(modifier * perModifier)..<((modifier + 1) * perModifier)]
+            if slice.contains(where: matching.contains) { return 1 << modifier }
+        }
+        return nil
+    }
+
+    /// Whether `a` is `b`, or one is an ancestor of the other below the root window.
+    static func related(
+        _ a: UInt32, _ b: UInt32, root: UInt32, parent: (UInt32) -> UInt32?
+    ) -> Bool {
+        func ancestors(_ w: UInt32) -> [UInt32] {
+            var chain = [w]
+            while let p = parent(chain[chain.count - 1]), p != root, p != 0, chain.count < 64 { chain.append(p) }
+            return chain
+        }
+        return ancestors(a).contains(b) || ancestors(b).contains(a)
     }
 
     /// BGRX in memory: depth 24 or 32 stored in 32 bits, least significant byte first.
@@ -114,6 +187,12 @@ public final class X11Capture {
         let count = Int(xcb_query_tree_children_length(reply))
         guard count > 0, let ids = xcb_query_tree_children(reply) else { return [] }
         return Array(UnsafeBufferPointer(start: ids, count: count))
+    }
+
+    private func parent(of window: xcb_window_t) -> xcb_window_t? {
+        guard let reply = xcb_query_tree_reply(connection, xcb_query_tree(connection, window), nil) else { return nil }
+        defer { free(reply) }
+        return reply.pointee.parent
     }
 
     private func property(_ window: xcb_window_t, _ atom: xcb_atom_t) -> [UInt8] {
