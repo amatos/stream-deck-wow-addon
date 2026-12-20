@@ -39,13 +39,15 @@ final class Helper: @unchecked Sendable {
     private var keyboard: VirtualKeyboard?
     private var lastNote: String?
 
-    init() {
-        server = DeckServer(callbackQueue: queue)
+    /// With a secret, network mode: plugins on other computers may connect if they know it.
+    init(secret: DeckSecret?) {
+        server = DeckServer(host: secret == nil ? "127.0.0.1" : DeckServer.anyAddress, secret: secret, callbackQueue: queue)
     }
 
     func start() {
         server.onPress = { [weak self] slot in self?.press(slot: slot) }
         server.onClientsChanged = { logLine("Stream Deck plugins connected: \($0)") }
+        server.onNotice = { logLine($0) }
         server.start()
         queue.async { [self] in
             // The desktop takes a moment to pick up a new input device, so create it up front.

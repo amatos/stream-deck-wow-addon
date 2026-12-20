@@ -52,6 +52,14 @@ To update it, copy the same files from a newer release tag without editing them.
 
 **What we use it for.** HMAC-SHA256 and scrypt for protocol version 2 ([`docs/deck-protocol-v2.md`](docs/deck-protocol-v2.md)). On macOS it uses Apple's CryptoKit; on Linux it provides the same API.
 
+## EFF large wordlist — helper app
+
+- **Author:** the Electronic Frontier Foundation
+- **Source:** <https://www.eff.org/dice>
+- **License:** [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/us/)
+
+**What we use it for.** The helper picks the six words of the network-mode secret from this list ([`docs/deck-protocol-v2.md`](docs/deck-protocol-v2.md) §3.1). It's in [`helper/Sources/DeckLink/EFFWordlist.swift`](helper/Sources/DeckLink/EFFWordlist.swift), without the list's dice numbers and its four hyphenated words.
+
 ## Stream Deck plugin dependencies
 
 The plugin bundles its npm runtime dependencies. `make dist-plugin` collects their license texts into `THIRD_PARTY_LICENSES` inside the built plugin.
