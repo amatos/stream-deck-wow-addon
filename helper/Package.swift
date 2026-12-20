@@ -60,6 +60,7 @@ var targets: [Target] = [
         .library(name: "DeckCairo", targets: ["DeckCairo"]),
         .library(name: "X11Capture", targets: ["X11Capture"]),
         .library(name: "UInputKeys", targets: ["UInputKeys"]),
+        .library(name: "AvahiAdvertiser", targets: ["AvahiAdvertiser"]),
         .executable(name: "wowbars-helper", targets: ["WoWBarsLinux"]),
     ]
     targets += [
@@ -79,10 +80,18 @@ var targets: [Target] = [
         .target(name: "CUInput"),
         .target(name: "UInputKeys", dependencies: ["CUInput", "StripKit"]),
         .testTarget(name: "UInputKeysTests", dependencies: ["UInputKeys", "StripKit"]),
+        // Avahi's client library, for advertising the helper over mDNS in network mode. Avahi's
+        // .pc files add -D_REENTRANT, which glibc ignores; SwiftPM drops it and warns
+        // "prohibited flag(s)" (swiftlang/swift-package-manager#10604, fix proposed in #10609).
+        .systemLibrary(name: "CAvahi", pkgConfig: "avahi-client", providers: [.apt(["libavahi-client-dev"])]),
+        .target(name: "AvahiAdvertiser", dependencies: ["CAvahi"]),
+        .testTarget(name: "AvahiAdvertiserTests", dependencies: ["AvahiAdvertiser"]),
         // The Linux helper: headless, run from a terminal or as a systemd user service.
         .executableTarget(
             name: "WoWBarsLinux",
-            dependencies: ["StripKit", "IconKit", "DeckLink", "DeckCairo", "X11Capture", "UInputKeys"]
+            dependencies: [
+                "StripKit", "IconKit", "DeckLink", "DeckCairo", "X11Capture", "UInputKeys", "AvahiAdvertiser",
+            ]
         ),
         .testTarget(name: "WoWBarsLinuxTests", dependencies: ["WoWBarsLinux", "DeckLink", "StripKit"]),
     ]

@@ -2,15 +2,16 @@
 
 The macOS app (`WoWBarsHelper`) and its CoreGraphics renderer (`DeckKit`) need macOS. These helper modules build and test on Linux:
 
-| Module         | What it is                                                                                                |
-| -------------- | --------------------------------------------------------------------------------------------------------- |
-| `StripKit`     | Finds and decodes the strip.                                                                              |
-| `IconKit`      | Reads icons from the WoW install (with CascLib) and caches them.                                          |
-| `DeckLink`     | The plugin protocol, the WebSocket server, and what each key shows.                                       |
-| `DeckCairo`    | Draws key images with Cairo. Built on Linux only.                                                         |
-| `X11Capture`   | Finds WoW's window and captures it on X11 and XWayland (libxcb with MIT-SHM). Built on Linux only.        |
-| `UInputKeys`   | Sends the bindings to WoW through a /dev/uinput virtual keyboard. Built on Linux only.                    |
-| `WoWBarsLinux` | The Linux helper, `wowbars-helper`: a headless program that joins the modules above. Built on Linux only. |
+| Module            | What it is                                                                                                |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| `StripKit`        | Finds and decodes the strip.                                                                              |
+| `IconKit`         | Reads icons from the WoW install (with CascLib) and caches them.                                          |
+| `DeckLink`        | The plugin protocol, the WebSocket server, and what each key shows.                                       |
+| `DeckCairo`       | Draws key images with Cairo. Built on Linux only.                                                         |
+| `X11Capture`      | Finds WoW's window and captures it on X11 and XWayland (libxcb with MIT-SHM). Built on Linux only.        |
+| `UInputKeys`      | Sends the bindings to WoW through a /dev/uinput virtual keyboard. Built on Linux only.                    |
+| `AvahiAdvertiser` | Advertises the helper over mDNS through Avahi in network mode. Built on Linux only.                       |
+| `WoWBarsLinux`    | The Linux helper, `wowbars-helper`: a headless program that joins the modules above. Built on Linux only. |
 
 The Linux helper is tracked in [#20](https://github.com/amatos/stream-deck-wow-addon/issues/20). See [Running the helper](#running-the-helper).
 
@@ -42,6 +43,7 @@ Install these, with their development headers:
 | Cairo                         | Any current release. The renderer uses only long-standing APIs.   | 1.18.0 (Ubuntu 24.04), 1.18.6 (NixOS)           | `libcairo2-dev`         |
 | zlib                          | Any current release                                               | 1.3 (Ubuntu 24.04), 1.3.2 (NixOS)               | `zlib1g-dev`            |
 | libxcb with its SHM extension | Any current release                                               | 1.15 (Ubuntu 24.04), 1.17.0 (NixOS)             | `libxcb-shm0-dev`       |
+| Avahi client library          | 0.8                                                               | 0.8 (Ubuntu 24.04, NixOS)                       | `libavahi-client-dev`   |
 | pkg-config or pkgconf         | Any                                                               | pkgconf 1.8.1 (Ubuntu 24.04), pkg-config 0.29.2 | `pkg-config`            |
 | A sans-serif font             | Any, through fontconfig. Used for the count digits.               | DejaVu Sans 2.37 (Ubuntu 24.04), Noto Sans Bold | `fonts-dejavu-core`     |
 
@@ -50,7 +52,7 @@ Cairo pulls in fontconfig and FreeType, which draw the count text. On Ubuntu 24.
 On Debian or Ubuntu:
 
 ```sh
-sudo apt-get install libcairo2-dev zlib1g-dev pkg-config fonts-dejavu-core libxcb-shm0-dev
+sudo apt-get install libcairo2-dev zlib1g-dev pkg-config fonts-dejavu-core libxcb-shm0-dev libavahi-client-dev
 swift test --package-path helper
 ```
 
@@ -114,7 +116,9 @@ wowbars-helper new-secret  # replace it; restart the helper to use it
 
 The secret is six words, such as `abacus-bagel-cactus-dolphin-eclipse-fossil`. The helper picks them. You can't choose your own. It keeps them in `~/.config/wowbars-helper/secret` (or under `$XDG_CONFIG_HOME`), a file only you can read. For the systemd service, add `--network` to `ExecStart`.
 
-If a firewall runs on this computer, open TCP port 47811: `sudo firewall-cmd --add-port=47811/tcp --permanent && sudo firewall-cmd --reload`, or `sudo ufw allow 47811/tcp`. On NixOS, add `networking.firewall.allowedTCPPorts = [ 47811 ];`.
+In network mode the helper also advertises itself over mDNS as "WoW Bars Helper on <computer name>" (service `_wowbars._tcp`), so the plugin can find it. That needs the Avahi daemon. Most desktop distributions run it; on NixOS set `services.avahi.enable = true;`. Without it the helper says so and still works: type this computer's name or IP address in the plugin. To check the advertisement, run `avahi-browse -rt _wowbars._tcp` here, or `dns-sd -B _wowbars._tcp` on a Mac.
+
+If a firewall runs on this computer, open TCP port 47811: `sudo firewall-cmd --add-port=47811/tcp --permanent && sudo firewall-cmd --reload`, or `sudo ufw allow 47811/tcp`. On NixOS, add `networking.firewall.allowedTCPPorts = [ 47811 ];`. mDNS also needs UDP port 5353: `sudo firewall-cmd --add-service=mdns --permanent`, `sudo ufw allow 5353/udp`, or `services.avahi.openFirewall = true;` on NixOS.
 
 The plugin can't connect to a helper on another computer yet. That comes with [#25](https://github.com/amatos/stream-deck-wow-addon/issues/25).
 
@@ -126,5 +130,6 @@ The plugin can't connect to a helper on another computer yet. That comes with [#
 | `'zlib.h' file not found`, or `couldn't find pc file for cairo` (or `zlib`) | The development package or pkg-config is missing. SwiftPM finds Cairo and zlib only through pkg-config. It runs clang in a clean environment, so setting `CPATH` or `C_INCLUDE_PATH` doesn't help. Install the packages, or set `PKG_CONFIG_PATH` if they're in an unusual place. |
 | `couldn't find pc file for xdmcp`                                           | Cairo's pkg-config file requires libXdmcp's. Install its development package (`libxdmcp-dev`, or `libxdmcp` on Nix).                                                                                                                                                              |
 | `countIsDrawnBottomRightWithAnOutline` fails                                | No font for fontconfig's `sans-serif`, so no count digits are drawn. Install a font such as `fonts-dejavu-core`.                                                                                                                                                                  |
+| `warning: 'helper': prohibited flag(s): -D_REENTRANT`                       | Expected. Avahi's pkg-config file asks for `-D_REENTRANT`, which glibc ignores. SwiftPM drops the flag and warns ([swiftlang/swift-package-manager#10604](https://github.com/swiftlang/swift-package-manager/issues/10604)). The build is fine.                                   |
 
 [swift]: https://www.swift.org/install/linux/
