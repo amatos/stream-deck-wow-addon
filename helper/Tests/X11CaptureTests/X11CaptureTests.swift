@@ -29,6 +29,27 @@ import Testing
         #expect(!X11Capture.isBGRX(depth: 24, bitsPerPixel: 32, byteOrder: msb))
     }
 
+    @Test func relatesAWindowToItsAncestorsBelowTheRoot() {
+        // root 1000 > frame 10 > client 11 > child 12; 20 is another top-level window.
+        let parents: [UInt32: UInt32] = [10: 1000, 11: 10, 12: 11, 20: 1000]
+        func related(_ a: UInt32, _ b: UInt32) -> Bool {
+            X11Capture.related(a, b, root: 1000, parent: { parents[$0] })
+        }
+        #expect(related(11, 11))
+        #expect(related(12, 11))
+        #expect(related(10, 11))
+        #expect(!related(20, 11))
+        #expect(!related(11, 20))
+    }
+
+    @Test func findsTheModifierBitOfAKey() {
+        // Two keycodes per modifier: Shift, Lock, Control, Mod1, Mod2 (Num_Lock is 77), ...
+        let map: [UInt8] = [50, 62, 66, 0, 37, 105, 64, 108, 77, 0, 0, 0, 0, 0, 0, 0]
+        #expect(X11Capture.modifierMask(keycodes: map, perModifier: 2, matching: [77]) == 1 << 4)
+        #expect(X11Capture.modifierMask(keycodes: map, perModifier: 2, matching: [99]) == nil)
+        #expect(X11Capture.modifierMask(keycodes: [], perModifier: 0, matching: [77]) == nil)
+    }
+
     @Test func reportsAMissingDisplay() {
         #expect(throws: X11Capture.Failure.noDisplay) { try X11Capture(display: ":31999") }
     }
@@ -38,15 +59,16 @@ import Testing
 /// into a window of its own, then finds, captures and decodes it.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["DISPLAY"] != nil, "needs an X display"))
 struct X11CaptureDisplayTests {
-    static let wmClass = "wowbars-test.exe"
+    /// Each test gets its own class: tests run in parallel, and findWindow picks the largest match.
+    let wmClass = "wowbars-test-\(UUID().uuidString.prefix(8)).exe"
 
     @Test func capturesAndDecodesAStripInAWindow() throws {
         let strip = try fixture()
-        let window = try TestWindow(width: 200, height: 120, wmClass: Self.wmClass)
+        let window = try TestWindow(width: 200, height: 120, wmClass: wmClass)
         try window.draw(strip, x: 30, y: 40)
 
         let capture = try X11Capture()
-        let found = try #require(capture.findWindow(wmClass: Self.wmClass))
+        let found = try #require(capture.findWindow(wmClass: wmClass))
         #expect(found.id == window.id)
         #expect((found.width, found.height) == (200, 120))
         #expect(capture.findWindow(wmClass: "no-such-class.exe") == nil)
@@ -60,6 +82,21 @@ struct X11CaptureDisplayTests {
         // A second grab reuses the shared memory segment.
         let again = try capture.grab(found) { $0.rgb(0, 0) }
         #expect(again == (0, 0, 0))
+    }
+
+    @Test func reportsFocusAndNumLock() throws {
+        let window = try TestWindow(width: 50, height: 50, wmClass: wmClass)
+        let capture = try X11Capture()
+        let found = try #require(capture.findWindow(wmClass: wmClass))
+        // A window manager (KWin on XWayland) may refuse the request or take focus back at any
+        // moment, so the positive check runs only in CI, where Xvfb has no window manager.
+        let focused = window.focus()
+        if ProcessInfo.processInfo.environment["CI"] != nil {
+            #expect(focused)
+            #expect(capture.hasFocus(found))
+        }
+        #expect(!capture.hasFocus(.init(id: 0x7fff_fff0, width: 1, height: 1)))
+        #expect(capture.isNumLockOn() != nil)
     }
 
     @Test func failsOnAWindowThatIsGone() throws {
@@ -109,6 +146,14 @@ final class TestWindow {
     deinit {
         xcb_destroy_window(connection, id)
         xcb_disconnect(connection)
+    }
+
+    /// Asks for keyboard focus, and returns whether the window has it afterwards.
+    @discardableResult func focus() -> Bool {
+        xcb_set_input_focus(connection, UInt8(XCB_INPUT_FOCUS_PARENT.rawValue), id, xcb_timestamp_t(XCB_CURRENT_TIME))
+        guard let reply = xcb_get_input_focus_reply(connection, xcb_get_input_focus(connection), nil) else { return false }
+        defer { free(reply) }
+        return reply.pointee.focus == id
     }
 
     /// Draws BGRX pixels at (x, y) and waits until the server has done it.

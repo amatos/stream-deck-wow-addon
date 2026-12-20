@@ -39,7 +39,7 @@ Install these, with their development headers:
 | Swift toolchain with SwiftPM  | 6.4 or later (the pinned swift-collections needs Swift 6.4 tools) | 6.4.4 (CI), 6.4.0 (Nix)                         | [swift.org][swift]      |
 | Cairo                         | Any current release. The renderer uses only long-standing APIs.   | 1.18.0 (Ubuntu 24.04), 1.18.6 (NixOS)           | `libcairo2-dev`         |
 | zlib                          | Any current release                                               | 1.3 (Ubuntu 24.04), 1.3.2 (NixOS)               | `zlib1g-dev`            |
-| libxcb with its SHM extension | Any current release                                               | 1.17.0 (NixOS)                                  | `libxcb-shm0-dev`       |
+| libxcb with its SHM extension | Any current release                                               | 1.15 (Ubuntu 24.04), 1.17.0 (NixOS)             | `libxcb-shm0-dev`       |
 | pkg-config or pkgconf         | Any                                                               | pkgconf 1.8.1 (Ubuntu 24.04), pkg-config 0.29.2 | `pkg-config`            |
 | A sans-serif font             | Any, through fontconfig. Used for the count digits.               | DejaVu Sans 2.37 (Ubuntu 24.04), Noto Sans Bold | `fonts-dejavu-core`     |
 
@@ -53,6 +53,21 @@ swift test --package-path helper
 ```
 
 On other distributions, install the Cairo, zlib, libxcb and pkg-config development packages under their local names. The window capture tests need an X display; without `DISPLAY` they are skipped (CI runs them under Xvfb). CI runs the same tests in the `swift:6.4-noble` container on every pull request (`.github/workflows/ci.yml`, job "Helper on Linux").
+
+## Sending keys: access to /dev/uinput
+
+The helper sends WoW's bindings through a virtual keyboard on `/dev/uinput`, so the user running it needs write access to that device. The tests don't need it.
+
+- **NixOS:** set `hardware.uinput.enable = true;` and add yourself to the `uinput` group (`users.users.<name>.extraGroups = [ "uinput" ];`), then log in again.
+- **Other distributions:** add a udev rule that gives the logged-in user access, in `/etc/udev/rules.d/60-wowbars-uinput.rules`:
+
+  ```
+  KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", TAG+="uaccess"
+  ```
+
+  Then run `sudo udevadm control --reload && sudo udevadm trigger`, or reboot.
+
+Check with `ls -l /dev/uinput` (and `getfacl /dev/uinput` for the `uaccess` route). Keys from the virtual keyboard go to the focused window, so the helper sends them only while WoW's window has focus.
 
 ## Troubleshooting
 

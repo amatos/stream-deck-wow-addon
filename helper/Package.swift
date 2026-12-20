@@ -58,6 +58,7 @@ var targets: [Target] = [
     products += [
         .library(name: "DeckCairo", targets: ["DeckCairo"]),
         .library(name: "X11Capture", targets: ["X11Capture"]),
+        .library(name: "UInputKeys", targets: ["UInputKeys"]),
     ]
     targets += [
         // The system Cairo library. Text goes through Cairo's fontconfig and FreeType backends.
@@ -71,6 +72,11 @@ var targets: [Target] = [
         // Captures WoW's window on X11 and XWayland.
         .target(name: "X11Capture", dependencies: ["CXCB", "StripKit"]),
         .testTarget(name: "X11CaptureTests", dependencies: ["X11Capture", "CXCB", "StripKit", png]),
+        // A virtual keyboard on /dev/uinput, for sending the bindings to WoW. The uinput ioctls
+        // are C macros, so a small C target wraps them.
+        .target(name: "CUInput"),
+        .target(name: "UInputKeys", dependencies: ["CUInput", "StripKit"]),
+        .testTarget(name: "UInputKeysTests", dependencies: ["UInputKeys", "StripKit"]),
     ]
 #endif
 
