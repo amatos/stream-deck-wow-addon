@@ -1,0 +1,226 @@
+import Dispatch
+import Foundation
+import NIOCore
+import NIOHTTP1
+import NIOPosix
+import NIOWebSocket
+import Testing
+
+@testable import DeckLink
+
+@Suite struct DeckMessageTests {
+    @Test func roundTripsEveryMessage() {
+        for m in [DeckMessage.slot(slot: 3, image: "data:x"), .hello(version: 1), .press(slot: 59)] {
+            #expect(DeckMessage.decode(m.encoded()) == m)
+        }
+    }
+
+    @Test func decodesThePluginsPressMessage() {
+        #expect(DeckMessage.decode(Data(#"{"type":"press","slot":12}"#.utf8)) == .press(slot: 12))
+    }
+
+    @Test func rejectsBadMessages() {
+        for text in [
+            #"{"type":"press"}"#, #"{"type":"press","slot":60}"#, #"{"type":"press","slot":-1}"#,
+            #"{"type":"slot","slot":1}"#, #"{"type":"dance"}"#, "not json",
+        ] {
+            #expect(DeckMessage.decode(Data(text.utf8)) == nil, "\(text)")
+        }
+    }
+
+    @Test func helloDefaultsToVersionZero() {
+        #expect(DeckMessage.decode(Data(#"{"type":"hello"}"#.utf8)) == .hello(version: 0))
+    }
+}
+
+/// Collects values from callbacks so a test can wait for them.
+final class Inbox<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [T] = []
+
+    func put(_ item: T) {
+        lock.withLock { items.append(item) }
+    }
+
+    /// Waits up to `timeout` seconds until `ready` holds for the collected items.
+    func wait(timeout: Double = 5, until ready: ([T]) -> Bool) async -> [T] {
+        let deadline = Date().addingTimeInterval(timeout)
+        while true {
+            let now = lock.withLock { items }
+            if ready(now) || Date() > deadline { return now }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+}
+
+/// A plugin stand-in: a SwiftNIO WebSocket client. (Foundation's client needs libcurl
+/// with WebSocket support on Linux, which the Swift container images don't have.)
+final class Client: @unchecked Sendable {
+    private let channel: Channel
+    private let inbox = Inbox<String>()
+    private var taken = 0
+
+    init(port: Int) async throws {
+        let inbox = inbox
+        let upgraded = MultiThreadedEventLoopGroup.singleton.next().makePromise(of: Void.self)
+        let upgrader = NIOWebSocketClientUpgrader(upgradePipelineHandler: { channel, _ in
+            channel.eventLoop.makeCompletedFuture {
+                try channel.pipeline.syncOperations.addHandler(Collector(inbox: inbox))
+                upgraded.succeed()
+            }
+        })
+        channel = try await ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
+            .channelInitializer { channel in
+                channel.eventLoop.makeCompletedFuture {
+                    try channel.pipeline.syncOperations.addHTTPClientHandlers(
+                        withClientUpgrade: (upgraders: [upgrader], completionHandler: { _ in }))
+                    try channel.pipeline.syncOperations.addHandler(UpgradeRequest(port: port))
+                }
+            }
+            .connect(host: "127.0.0.1", port: port).get()
+        try await upgraded.futureResult.get()
+    }
+
+    /// The next message from the server, or nil if none arrives within 5 s.
+    func receive() async -> DeckMessage? {
+        let items = await inbox.wait { $0.count > self.taken }
+        guard items.count > taken else { return nil }
+        taken += 1
+        return DeckMessage.decode(Data(items[taken - 1].utf8))
+    }
+
+    func send(_ text: String) async throws {
+        var buffer = channel.allocator.buffer(capacity: text.utf8.count)
+        buffer.writeString(text)
+        let frame = WebSocketFrame(fin: true, opcode: .text, maskKey: .random(), data: buffer)
+        try await channel.writeAndFlush(frame).get()
+    }
+
+    func close() {
+        channel.close(promise: nil)
+    }
+}
+
+/// Sends the HTTP upgrade request once connected, then leaves the pipeline.
+private final class UpgradeRequest: ChannelInboundHandler, RemovableChannelHandler, @unchecked Sendable {
+    typealias InboundIn = HTTPClientResponsePart
+    typealias OutboundOut = HTTPClientRequestPart
+
+    let port: Int
+    init(port: Int) { self.port = port }
+
+    func channelActive(context: ChannelHandlerContext) {
+        var headers = HTTPHeaders()
+        headers.add(name: "Host", value: "127.0.0.1:\(port)")
+        headers.add(name: "Content-Length", value: "0")
+        let head = HTTPRequestHead(version: .http1_1, method: .GET, uri: "/", headers: headers)
+        context.write(wrapOutboundOut(.head(head)), promise: nil)
+        context.writeAndFlush(wrapOutboundOut(.end(nil)), promise: nil)
+        context.pipeline.syncOperations.removeHandler(context: context, promise: nil)
+    }
+}
+
+/// Collects the text frames the server sends.
+private final class Collector: ChannelInboundHandler, @unchecked Sendable {
+    typealias InboundIn = WebSocketFrame
+
+    let inbox: Inbox<String>
+    init(inbox: Inbox<String>) { self.inbox = inbox }
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        let frame = unwrapInboundIn(data)
+        if frame.opcode == .text {
+            inbox.put(String(decoding: frame.unmaskedData.readableBytesView, as: UTF8.self))
+        }
+    }
+}
+
+@Suite(.serialized) struct DeckServerTests {
+    let queue = DispatchQueue(label: "DeckServerTests")
+
+    /// Starts a server on a free port and waits until it listens.
+    func started(_ server: DeckServer) async throws -> Int {
+        server.start()
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            if let port = server.localPort { return port }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        throw CancellationError()
+    }
+
+    @Test func greetsThenSendsTheLatestImages() async throws {
+        let server = DeckServer(port: 0, callbackQueue: queue)
+        defer { server.stop() }
+        server.update(slot: 5, image: "data:five")
+        server.update(slot: 2, image: "data:two-old")
+        server.update(slot: 2, image: "data:two")
+        let client = try await Client(port: try await started(server))
+        defer { client.close() }
+
+        #expect(await client.receive() == .hello(version: DeckMessage.protocolVersion))
+        #expect(await client.receive() == .slot(slot: 2, image: "data:two"))
+        #expect(await client.receive() == .slot(slot: 5, image: "data:five"))
+
+        server.update(slot: 59, image: "data:new")
+        #expect(await client.receive() == .slot(slot: 59, image: "data:new"))
+    }
+
+    @Test func reportsPressesAndIgnoresBadMessages() async throws {
+        let server = DeckServer(port: 0, callbackQueue: queue)
+        let presses = Inbox<Int>()
+        server.onPress = { presses.put($0) }
+        defer { server.stop() }
+        let client = try await Client(port: try await started(server))
+        defer { client.close() }
+        _ = await client.receive()  // hello
+
+        try await client.send("not json")
+        try await client.send(#"{"type":"press","slot":60}"#)
+        try await client.send(#"{"type":"press","slot":12}"#)
+        #expect(await presses.wait { $0.count >= 1 } == [12])
+    }
+
+    @Test func countsConnectedPlugins() async throws {
+        let server = DeckServer(port: 0, callbackQueue: queue)
+        let counts = Inbox<Int>()
+        server.onClientsChanged = { counts.put($0) }
+        defer { server.stop() }
+        let port = try await started(server)
+
+        let a = try await Client(port: port)
+        _ = await a.receive()
+        let b = try await Client(port: port)
+        _ = await b.receive()
+        #expect(await counts.wait { $0.last == 2 }.last == 2)
+
+        a.close()
+        #expect(await counts.wait { $0.last == 1 }.last == 1)
+        b.close()
+        #expect(await counts.wait { $0.last == 0 }.last == 0)
+    }
+
+    @Test func retriesWhileThePortIsTaken() async throws {
+        let first = DeckServer(port: 0, callbackQueue: queue)
+        let port = try await started(first)
+        let second = DeckServer(port: port, callbackQueue: queue)
+        defer { second.stop() }
+        second.start()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        #expect(second.localPort == nil)
+
+        first.stop()
+        let deadline = Date().addingTimeInterval(5)
+        while second.localPort == nil && Date() < deadline {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        #expect(second.localPort == port)
+    }
+
+    @Test func listensOnLoopbackOnlyByDefault() {
+        let server = DeckServer()
+        defer { server.stop() }
+        #expect(server.host == "127.0.0.1")
+        #expect(server.port == Int(DeckMessage.defaultPort))
+    }
+}

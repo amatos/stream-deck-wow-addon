@@ -1,5 +1,5 @@
 import Foundation
-import ImageIO
+import PNG
 import Testing
 
 @testable import IconKit
@@ -81,9 +81,9 @@ import Testing
         #expect(opens == 1)
         #expect(reads == 2)
 
-        let src = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
-        let image = try #require(CGImageSourceCreateImageAtIndex(src, 0, nil))
-        #expect(image.width == 2 && image.height == 2)
+        let image = try #require(try PNG.Image.decompress(path: url.path))
+        #expect(image.size == (x: 2, y: 2))
+        #expect(image.unpack(as: PNG.RGBA<UInt8>.self).allSatisfy { $0.a == 200 })
     }
 
     @Test func remembersFailures() {

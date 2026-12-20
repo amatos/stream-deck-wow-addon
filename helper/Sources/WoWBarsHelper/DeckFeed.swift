@@ -1,5 +1,6 @@
 import AppKit
 import DeckKit
+import DeckLink
 import StripKit
 
 /// Turns decoded slot state into key images and pushes changed ones to the plugin.

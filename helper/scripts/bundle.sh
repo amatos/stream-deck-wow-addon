@@ -19,6 +19,15 @@ cp "$(swift build -c release --show-bin-path)/WoWBarsHelper" "$APP/Contents/MacO
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 # CascLib is MIT licensed and compiled into the app, so its notice ships with it.
 cp Vendor/CascLib/LICENSE "$APP/Contents/Resources/CascLib-LICENSE.txt"
+# The Swift package dependencies (swift-png, SwiftNIO and theirs) are compiled in too;
+# their Apache-2.0 license asks for each LICENSE and NOTICE file to ship with the app.
+for dir in .build/checkouts/*; do
+	for file in "$dir"/LICENSE* "$dir"/NOTICE*; do
+		if [ -f "$file" ]; then
+			cp "$file" "$APP/Contents/Resources/$(basename "$dir")-$(basename "$file")"
+		fi
+	done
+done
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
