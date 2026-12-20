@@ -86,6 +86,17 @@ import Testing
         #expect(image.unpack(as: PNG.RGBA<UInt8>.self).allSatisfy { $0.a == 200 })
     }
 
+    @Test func returnsIconPixels() throws {
+        let cache = tempDir()
+        defer { try? FileManager.default.removeItem(at: cache) }
+        let store = IconStore(install: install, cacheRoot: cache) { _ in { _ in rawBLP() } }
+        let image = try #require(store.image(for: 42))
+        #expect(image.width == 2 && image.height == 2)
+        #expect(image.pixels.count == 16)
+        #expect(image.pixel(1, 1)[3] == 200)
+        #expect(store.image(for: 0) == nil)
+    }
+
     @Test func remembersFailures() {
         let cache = tempDir()
         defer { try? FileManager.default.removeItem(at: cache) }

@@ -78,6 +78,7 @@ Since 0.2.0, the release adds a settings page in Options > AddOns, Edit Mode sup
 | `X11Capture`    | Finds and captures WoW's window on Linux (X11 and XWayland, libxcb with MIT-SHM). Built on Linux only.                   |
 | `UInputKeys`    | Sends the bindings to WoW on Linux through a /dev/uinput virtual keyboard. Built on Linux only.                          |
 | `WoWBarsHelper` | The app: window capture, key sending, and the settings window. It can sit in the Dock or the menu bar.                   |
+| `WoWBarsLinux`  | The headless Linux helper, `wowbars-helper`. It joins the Linux modules above. Built on Linux only.                      |
 
 Extracted icons are cached in `~/Library/Caches/cc.matos.streamdeck.wowbars.helper/icons/`, with one folder per client version.
 
@@ -103,7 +104,7 @@ Extracted icons are cached in `~/Library/Caches/cc.matos.streamdeck.wowbars.help
 
 The Nix flake provides Node.js 24, LuaJIT with busted, luacov and luacheck, and Python. Enter it with `nix develop`, or run `direnv allow` once to load it automatically. Xcode isn't provided by the flake: the shell uses the system Xcode for `swift`, `xcrun` and `codesign`.
 
-The flake also has a shell for NixOS and other Linux (x86_64 and aarch64). There you can work on the addon and the plugin: the `addon-*`, `fixtures`, `fixtures-check`, `version-check` and `plugin-*` targets work, but the helper and `make dist` need macOS. The exceptions are the helper's StripKit, IconKit, DeckLink, DeckCairo, X11Capture and UInputKeys modules: the Linux shell provides Swift, Cairo and pkg-config, and `swift test --package-path helper` builds and tests them. CI does this on every PR. To build without Nix, see [Building the helper on Linux](docs/building-on-linux.md) for the libraries and versions.
+The flake also has a shell for NixOS and other Linux (x86_64 and aarch64). There you can work on the addon and the plugin: the `addon-*`, `fixtures`, `fixtures-check`, `version-check` and `plugin-*` targets work, but the helper and `make dist` need macOS. The exceptions are the helper's StripKit, IconKit, DeckLink, DeckCairo, X11Capture, UInputKeys and WoWBarsLinux modules: the Linux shell provides Swift, Cairo and pkg-config, and `swift test --package-path helper` builds and tests them. CI does this on every PR. To build without Nix, see [Building the helper on Linux](docs/building-on-linux.md) for the libraries and versions.
 
 > [!NOTE]
 > **Without Nix**, install Xcode from the App Store, then the rest with Homebrew and LuaRocks:
