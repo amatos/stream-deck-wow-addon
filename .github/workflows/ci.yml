@@ -55,12 +55,13 @@ jobs:
     container: swift:6.4-noble
     steps:
       - uses: actions/checkout@v7
-      - name: Cairo, zlib and a font for the key renderer
-        run: apt-get update -q && apt-get install -y -q --no-install-recommends libcairo2-dev zlib1g-dev pkg-config fonts-dejavu-core
+      - name: Cairo, zlib and a font for the key renderer; libxcb and Xvfb for window capture
+        run: apt-get update -q && apt-get install -y -q --no-install-recommends libcairo2-dev zlib1g-dev pkg-config fonts-dejavu-core libxcb-shm0-dev xvfb xauth
       - name: Toolchain
         run: swift --version
       - name: Tests
-        run: swift test --package-path helper
+        # Xvfb gives the window capture tests an X server.
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" swift test --package-path helper
 
   helper:
     name: Helper (lint, tests, app build)
