@@ -157,8 +157,8 @@ public final class DeckServer: @unchecked Sendable {
             return
         }
         if limiter.isBlocked(peer.address, at: Self.now()) {
-            Self.sendBare(.error(code: "rate-limited"), on: c)
-            c.close(promise: nil)
+            // Close once the error is written: closing at once would drop it.
+            Self.sendBare(.error(code: "rate-limited"), on: c).whenComplete { _ in c.close(promise: nil) }
             return
         }
         clients[ObjectIdentifier(c)] = peer
@@ -234,14 +234,20 @@ public final class DeckServer: @unchecked Sendable {
         } else {
             notice(message)
         }
-        Self.sendBare(.error(code: code), on: peer.channel)
-        close(peer)
+        close(peer, after: Self.sendBare(.error(code: code), on: peer.channel))
     }
 
-    private func close(_ peer: Peer) {
+    /// Forgets the peer now, and closes its connection once `write` is done: closing a channel
+    /// fails the writes still pending on it.
+    private func close(_ peer: Peer, after write: EventLoopFuture<Void>? = nil) {
         peer.timeout?.cancel()
         clients[ObjectIdentifier(peer.channel)] = nil
-        peer.channel.close(promise: nil)
+        let channel = peer.channel
+        if let write {
+            write.whenComplete { _ in channel.close(promise: nil) }
+        } else {
+            channel.close(promise: nil)
+        }
         reportClients()
     }
 
@@ -269,14 +275,16 @@ public final class DeckServer: @unchecked Sendable {
         peer.sendSeq += 1
     }
 
-    private static func sendBare(_ message: DeckMessage, on c: Channel) {
+    @discardableResult
+    private static func sendBare(_ message: DeckMessage, on c: Channel) -> EventLoopFuture<Void> {
         sendText(message.encoded(), on: c)
     }
 
-    private static func sendText(_ data: Data, on c: Channel) {
+    @discardableResult
+    private static func sendText(_ data: Data, on c: Channel) -> EventLoopFuture<Void> {
         var buffer = c.allocator.buffer(capacity: data.count)
         buffer.writeBytes(data)
-        c.writeAndFlush(WebSocketFrame(fin: true, opcode: .text, data: buffer), promise: nil)
+        return c.writeAndFlush(WebSocketFrame(fin: true, opcode: .text, data: buffer))
     }
 
     static func now() -> Double {

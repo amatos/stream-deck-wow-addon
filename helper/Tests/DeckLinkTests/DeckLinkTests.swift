@@ -94,8 +94,10 @@ final class Client: @unchecked Sendable {
         channel = try await ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
             .channelInitializer { channel in
                 channel.eventLoop.makeCompletedFuture {
+                    // Forward the bytes that arrive with the upgrade response: the server
+                    // sends hello at once, and dropping them would lose it.
                     try channel.pipeline.syncOperations.addHTTPClientHandlers(
-                        withClientUpgrade: (upgraders: [upgrader], completionHandler: { _ in }))
+                        leftOverBytesStrategy: .forwardBytes, withClientUpgrade: (upgraders: [upgrader], completionHandler: { _ in }))
                     try channel.pipeline.syncOperations.addHandler(UpgradeRequest(port: port))
                 }
             }
@@ -132,6 +134,55 @@ final class Client: @unchecked Sendable {
 
     func close() {
         channel.close(promise: nil)
+    }
+}
+
+/// Asks for the WebSocket upgrade by hand and returns, as text, every byte the server sends,
+/// and whether the server closed the connection within 5 s. Frames from the server aren't
+/// masked, so their JSON shows in the text as it is.
+func rawUpgrade(port: Int) async throws -> (String, Bool) {
+    let done = MultiThreadedEventLoopGroup.singleton.next().makePromise(of: (String, Bool).self)
+    let channel = try await ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
+        .channelInitializer { channel in
+            channel.eventLoop.makeCompletedFuture {
+                try channel.pipeline.syncOperations.addHandler(RawReader(done: done))
+            }
+        }
+        .connect(host: "127.0.0.1", port: port).get()
+    let request =
+        "GET / HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+        + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
+    try await channel.writeAndFlush(ByteBuffer(string: request)).get()
+    return try await done.futureResult.get()
+}
+
+/// Collects raw bytes until the connection closes, or closes it itself after 5 s.
+private final class RawReader: ChannelInboundHandler, @unchecked Sendable {
+    typealias InboundIn = ByteBuffer
+
+    let done: EventLoopPromise<(String, Bool)>
+    private var bytes: [UInt8] = []
+    private var timedOut = false
+
+    init(done: EventLoopPromise<(String, Bool)>) { self.done = done }
+
+    func channelActive(context: ChannelHandlerContext) {
+        let loop = context.eventLoop
+        let channel = context.channel
+        loop.scheduleTask(in: .seconds(5)) {
+            self.timedOut = true
+            channel.close(promise: nil)
+        }
+        context.fireChannelActive()
+    }
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        var buffer = unwrapInboundIn(data)
+        bytes += buffer.readBytes(length: buffer.readableBytes) ?? []
+    }
+
+    func channelInactive(context: ChannelHandlerContext) {
+        done.succeed((String(decoding: bytes, as: UTF8.self), !timedOut))
     }
 }
 

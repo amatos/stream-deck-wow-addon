@@ -205,9 +205,12 @@ import Testing
         #expect(notices.snapshot().last?.contains("refused for a minute") == true)
 
         // Blocked: the right secret doesn't help for a minute.
-        let blocked = try await Client(port: port)
-        #expect(await blocked.receive() == .error(code: "rate-limited"))
-        #expect(await blocked.closes())
+        // The helper answers the upgrade with the error and closes at once. NIO's client upgrade
+        // can lose bytes that arrive with the close, so read the raw reply.
+        let (reply, closed) = try await rawUpgrade(port: port)
+        #expect(reply.hasPrefix("HTTP/1.1 101"))
+        #expect(reply.contains(#""rate-limited""#))
+        #expect(closed)
         #expect(counts.snapshot().isEmpty)
     }
 
