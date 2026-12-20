@@ -102,6 +102,22 @@ WantedBy=graphical-session.target
 
 Then run `systemctl --user enable --now wowbars-helper` and read the log with `journalctl --user -u wowbars-helper`. The service needs `DISPLAY`. KDE Plasma passes it to user services. Check with `systemctl --user show-environment`. If it is missing, run `systemctl --user import-environment DISPLAY` when the session starts.
 
+### A Stream Deck on another computer
+
+With `--network`, the helper also lets a Stream Deck on another computer connect. It listens on every network, and a plugin on another computer must prove it knows a shared secret ([`deck-protocol-v2.md`](deck-protocol-v2.md)). Plugins on this computer don't need it.
+
+```sh
+wowbars-helper --network   # run in network mode
+wowbars-helper secret      # show the secret, creating it if there is none
+wowbars-helper new-secret  # replace it; restart the helper to use it
+```
+
+The secret is six words, such as `abacus-bagel-cactus-dolphin-eclipse-fossil`. The helper picks them. You can't choose your own. It keeps them in `~/.config/wowbars-helper/secret` (or under `$XDG_CONFIG_HOME`), a file only you can read. For the systemd service, add `--network` to `ExecStart`.
+
+If a firewall runs on this computer, open TCP port 47811: `sudo firewall-cmd --add-port=47811/tcp --permanent && sudo firewall-cmd --reload`, or `sudo ufw allow 47811/tcp`. On NixOS, add `networking.firewall.allowedTCPPorts = [ 47811 ];`.
+
+The plugin can't connect to a helper on another computer yet. That comes with [#25](https://github.com/amatos/stream-deck-wow-addon/issues/25).
+
 ## Troubleshooting
 
 | Error                                                                       | Cause and fix                                                                                                                                                                                                                                                                     |

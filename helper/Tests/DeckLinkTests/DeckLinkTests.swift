@@ -10,7 +10,13 @@ import Testing
 
 @Suite struct DeckMessageTests {
     @Test func roundTripsEveryMessage() {
-        for m in [DeckMessage.slot(slot: 3, image: "data:x"), .hello(version: 1), .press(slot: 59)] {
+        let salt = Data(repeating: 1, count: 16)
+        let nonce = Data(repeating: 2, count: 32)
+        for m in [
+            DeckMessage.slot(slot: 3, image: "data:x"), .hello(version: 1), .press(slot: 59),
+            .hello(version: 2, auth: .hmac(salt: salt, nonce: nonce)), .auth(nonce: nonce, mac: salt),
+            .welcome(mac: salt), .error(code: "auth-failed"),
+        ] {
             #expect(DeckMessage.decode(m.encoded()) == m)
         }
     }
@@ -31,6 +37,17 @@ import Testing
     @Test func helloDefaultsToVersionZero() {
         #expect(DeckMessage.decode(Data(#"{"type":"hello"}"#.utf8)) == .hello(version: 0))
     }
+
+    @Test func helloSaysWhetherToAuthenticate() throws {
+        let bare = try JSONSerialization.jsonObject(with: DeckMessage.hello(version: 2).encoded()) as? [String: Any]
+        #expect(bare?["auth"] as? String == "none")
+        let hmac = DeckMessage.hello(version: 2, auth: .hmac(salt: Data([1]), nonce: Data([2]))).encoded()
+        let fields = try JSONSerialization.jsonObject(with: hmac) as? [String: Any]
+        #expect(fields?["auth"] as? String == "hmac-sha256")
+        #expect(fields?["salt"] as? String == "AQ==")
+        // hmac-sha256 without its salt and nonce can't be used.
+        #expect(DeckMessage.decode(Data(#"{"type":"hello","version":2,"auth":"hmac-sha256"}"#.utf8)) == nil)
+    }
 }
 
 /// Collects values from callbacks so a test can wait for them.
@@ -40,6 +57,11 @@ final class Inbox<T: Sendable>: @unchecked Sendable {
 
     func put(_ item: T) {
         lock.withLock { items.append(item) }
+    }
+
+    /// The items collected so far.
+    func snapshot() -> [T] {
+        lock.withLock { items }
     }
 
     /// Waits up to `timeout` seconds until `ready` holds for the collected items.
@@ -83,10 +105,22 @@ final class Client: @unchecked Sendable {
 
     /// The next message from the server, or nil if none arrives within 5 s.
     func receive() async -> DeckMessage? {
+        await receiveText().flatMap { DeckMessage.decode(Data($0.utf8)) }
+    }
+
+    /// The next frame's text, or nil if none arrives within 5 s.
+    func receiveText() async -> String? {
         let items = await inbox.wait { $0.count > self.taken }
         guard items.count > taken else { return nil }
         taken += 1
-        return DeckMessage.decode(Data(items[taken - 1].utf8))
+        return items[taken - 1]
+    }
+
+    /// Whether the server closes the connection within 5 s.
+    func closes() async -> Bool {
+        let closed = Inbox<Bool>()
+        channel.closeFuture.whenComplete { _ in closed.put(true) }
+        return await !closed.wait { !$0.isEmpty }.isEmpty
     }
 
     func send(_ text: String) async throws {
