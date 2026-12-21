@@ -56,7 +56,7 @@ sudo apt-get install libcairo2-dev zlib1g-dev pkg-config fonts-dejavu-core libxc
 swift test --package-path helper
 ```
 
-On other distributions, install the Cairo, zlib, libxcb and pkg-config development packages under their local names. The window capture tests need an X display; without `DISPLAY` they are skipped (CI runs them under Xvfb). CI runs the same tests in the `swift:6.4-noble` container on every pull request (`.github/workflows/ci.yml`, job "Helper on Linux").
+On other distributions, install the Cairo, zlib, libxcb and pkg-config development packages under their local names. The window capture tests need an X display; without `DISPLAY` they are skipped. CI runs them under Xvfb with `-noreset`: without it, Xvfb resets when its last client disconnects, and tests that connect at that moment fail. CI runs the same tests in the `swift:6.4-noble` container on every pull request (`.github/workflows/ci.yml`, job "Helper on Linux").
 
 ## Sending keys: access to /dev/uinput
 
