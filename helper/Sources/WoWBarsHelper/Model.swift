@@ -122,9 +122,9 @@ final class Model: ObservableObject {
         networkEnabled = true
         networkBusy = true
         let settings = network
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = Result { newSecret ? try settings.newSecret() : try settings.secret() }
-            DispatchQueue.main.async { [weak self] in
+            DispatchQueue.main.async {
                 self?.networkApplied(result, newSecret: newSecret)
             }
         }
