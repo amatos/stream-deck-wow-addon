@@ -60,8 +60,9 @@ jobs:
       - name: Toolchain
         run: swift --version
       - name: Tests
-        # Xvfb gives the window capture tests an X server.
-        run: xvfb-run -a -s "-screen 0 1280x1024x24" swift test --package-path helper
+        # Xvfb gives the window capture tests an X server. Without -noreset, Xvfb resets when its
+        # last client disconnects and drops the connections that tests open at that moment.
+        run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" swift test --package-path helper
 
   helper:
     name: Helper (lint, tests, app build)
