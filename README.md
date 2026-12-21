@@ -344,6 +344,8 @@ The setting applies to every key. The plugin finds the helper again by name on e
 
 If you denied a Local Network prompt, turn access back on in System Settings > Privacy & Security > Local Network: for **WoW Bars Helper** on the Mac that runs WoW, or for **Stream Deck** on the Mac with the Stream Deck. If WoW Bars Helper has no access, the plugin can't list it. Typing its computer's name or IP address still works. If you denied the firewall prompt, change it in System Settings > Network > Firewall > Options.
 
+![The helper's window with Local Network access denied: "Couldn't advertise on the network: macOS denied Local Network access. Turn it on for WoW Bars Helper in System Settings > Privacy & Security > Local Network."](docs/images/macos-helper-network-denied.png)
+
 To replace the secret, click **New Secret…** in the helper's window on macOS, or run `wowbars-helper new-secret` on Linux. Stream Decks on other computers then disconnect until you type the new words.
 
 On macOS, the helper keeps the secret in your login keychain, in an item named "WoW Bars Helper network secret". On Linux, it keeps it in `~/.config/wowbars-helper/secret`, a file only you can read.
