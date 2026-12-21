@@ -4,11 +4,15 @@
 # makes macOS ask for Screen Recording / Accessibility again after each rebuild.
 # BUILD_DIR (relative to helper/) sets where the app goes, and HARDENED=1 signs
 # with the hardened runtime and a secure timestamp, which notarization requires.
+# BUNDLE_ID sets the bundle identifier. It defaults to the development ID, so a
+# local build gets its own Screen Recording and Accessibility grants and never
+# clashes with the release app's. `make dist-helper` passes the release ID.
 # The app's version comes from the repository's VERSION file.
 set -eu
 
 cd "$(dirname "$0")/.."
 APP_VERSION="$(cat ../VERSION)"
+BUNDLE_ID="${BUNDLE_ID:-cc.matos.streamdeck.wowbars.helper.dev}"
 swift build -c release --product WoWBarsHelper
 
 APP="${BUILD_DIR:-build}/WoW Bars Helper.app"
@@ -35,7 +39,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>cc.matos.streamdeck.wowbars.helper</string>
+    <string>${BUNDLE_ID}</string>
     <key>CFBundleName</key>
     <string>WoW Bars Helper</string>
     <key>CFBundleDisplayName</key>
@@ -74,7 +78,7 @@ PLIST
 SIGN_FLAGS=""
 [ "${HARDENED:-0}" = 1 ] && SIGN_FLAGS="--options runtime --timestamp"
 # shellcheck disable=SC2086
-codesign --force $SIGN_FLAGS --sign "${SIGN_IDENTITY:--}" --identifier cc.matos.streamdeck.wowbars.helper "$APP"
+codesign --force $SIGN_FLAGS --sign "${SIGN_IDENTITY:--}" --identifier "$BUNDLE_ID" "$APP"
 
 # The bundle is recreated on every build, so refresh Launch Services and Finder's cached icon.
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister

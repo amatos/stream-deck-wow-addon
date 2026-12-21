@@ -186,6 +186,13 @@ make helper-app SIGN_IDENTITY="Apple Development: Your Name (TEAMID)"
 
 To sign ad-hoc, with no certificate, use `SIGN_IDENTITY=-`. macOS will then ask for both permissions again after every rebuild. Switching to a different certificate also counts as a new app, so you'll need to grant the permissions again.
 
+macOS keeps one permission entry per bundle ID. The entry only works for the signature that was granted. So local builds use their own bundle ID, `cc.matos.streamdeck.wowbars.helper.dev`, and the release app keeps `cc.matos.streamdeck.wowbars.helper`. Each one gets its own entry in **System Settings → Privacy & Security**, and running one doesn't undo the other's grants. Both entries are named "WoW Bars Helper". To clear an entry without going through System Settings:
+
+```bash
+tccutil reset ScreenCapture cc.matos.streamdeck.wowbars.helper.dev
+tccutil reset Accessibility cc.matos.streamdeck.wowbars.helper.dev
+```
+
 #### Building from Xcode
 
 `WoWBarsHelper.xcodeproj` has one External Build System target that runs `make helper-app SIGN_IDENTITY="$(SIGN_IDENTITY)"`. Choose the certificate per configuration under **Build Settings → User-Defined → SIGN_IDENTITY**:
