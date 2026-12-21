@@ -29,7 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Scan
-        run: semgrep ci --sarif-output=semgrep.sarif
+        # --no-suppress-errors: without it, a missing token or a scan error still exits 0.
+        run: semgrep ci --no-suppress-errors --sarif-output=semgrep.sarif
         env:
           SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
       - name: Upload to code scanning
