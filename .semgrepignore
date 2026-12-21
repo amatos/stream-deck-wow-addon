@@ -1,0 +1,33 @@
+# A .semgrepignore replaces Semgrep's built-in default list, so that list (1.180.0) is
+# repeated here first. .gitignore is still honored on its own.
+
+# Administrative folder or file used by popular version control systems
+.git
+.svn
+.hg
+_darcs
+CVS
+# Paths to files and folders that are typically large and ignorable
+build/
+vendor/
+dist/
+*.min.js
+.env/
+.tox/
+# Package managers
+node_modules/
+.npm/
+.yarn/
+.venv/
+_opam/
+_build/
+_cargo/
+# Common test paths
+test/
+tests/
+testsuite/
+*_test.go
+
+# Vendored third-party code (CascLib), upstream's to fix. The default vendor/ entry is
+# case-sensitive and misses it.
+helper/Vendor/
