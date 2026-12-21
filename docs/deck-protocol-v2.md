@@ -1,7 +1,7 @@
 # Helper ↔ Stream Deck plugin protocol — version 2
 
 > [!NOTE]
-> **Implemented** in the Linux helper (`wowbars-helper --network`) and the plugin. The macOS helper has network mode too, but no switch for it in its window yet: turn it on with `defaults write cc.matos.streamdeck.wowbars.helper networkMode -bool true` and restart the helper. Tracking issue: [#25](https://github.com/amatos/stream-deck-wow-addon/issues/25).
+> **Implemented** in the Linux helper (`wowbars-helper --network`) and the plugin. The macOS helper has it as "Allow a Stream Deck on another computer" in its window. Tracking issue: [#25](https://github.com/amatos/stream-deck-wow-addon/issues/25).
 
 Version 2 lets a Stream Deck on another computer reach the helper over the local network. For example, WoW runs on Linux and the official Stream Deck app runs on macOS or Windows. Version 2 adds an opt-in network mode. The plugin finds helpers with mDNS (multicast DNS, name lookup without a DNS server). Both sides prove they know a shared secret. On one machine nothing changes. The slot and press messages are the same as in version 1, and loopback connections need no secret.
 

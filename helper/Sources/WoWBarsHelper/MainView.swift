@@ -1,3 +1,4 @@
+import AppKit
 import DeckKit
 import DeckLink
 import StripKit
@@ -5,11 +6,13 @@ import SwiftUI
 
 struct MainView: View {
     @ObservedObject var model: Model
+    @State private var confirmingNewSecret = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             permissions
             game
+            network
             slots
             settings
         }
@@ -63,10 +66,7 @@ struct MainView: View {
                 }
                 HStack {
                     StatusDot(ok: model.deckClients > 0)
-                    Text(
-                        model.deckClients > 0
-                            ? "Stream Deck plugin connected"
-                            : "Stream Deck plugin not connected (listening on 127.0.0.1:\(DeckMessage.defaultPort))")
+                    Text(deckText)
                 }
                 if let frame = model.snapshot.frame {
                     Text(details(frame))
@@ -76,6 +76,54 @@ struct MainView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(4)
+        }
+    }
+
+    private var network: some View {
+        GroupBox("Stream Deck on another computer") {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Toggle(
+                        "Allow a Stream Deck on another computer",
+                        isOn: Binding(get: { model.networkEnabled }, set: { model.setNetwork($0) })
+                    )
+                    .disabled(model.networkBusy)
+                    if model.networkBusy { ProgressView().controlSize(.small) }
+                }
+                if let words = model.networkSecret {
+                    HStack {
+                        Text("Secret").fontWeight(.medium)
+                        Text(words).font(.body.monospaced()).textSelection(.enabled)
+                        Button("Copy") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(words, forType: .string)
+                        }
+                        Button("New Secret…") { confirmingNewSecret = true }
+                            .disabled(model.networkBusy)
+                    }
+                    Text(
+                        "In the Stream Deck app on the other computer, choose this helper under Helper (all keys) "
+                            + "and type the secret. It's kept in your login keychain."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                } else if !model.networkEnabled {
+                    Text("Off: only the Stream Deck app on this Mac can connect.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let notice = model.deckNotice {
+                    Text(notice).font(.caption)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(4)
+        }
+        .alert("Replace the secret?", isPresented: $confirmingNewSecret) {
+            Button("Replace", role: .destructive) { model.replaceSecret() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Stream Decks on other computers disconnect until you type the new secret in the plugin.")
         }
     }
 
@@ -137,6 +185,16 @@ struct MainView: View {
             return "Capturing “\(title)” at \(w)×\(h), \(Int(model.snapshot.framesPerSecond)) fps"
         case .failed(let message): return "Capture failed: \(message)"
         }
+    }
+
+    private var deckText: String {
+        if model.deckClients > 0 {
+            return model.deckClients == 1 ? "Stream Deck plugin connected" : "\(model.deckClients) Stream Deck plugins connected"
+        }
+        let port = DeckMessage.defaultPort
+        return model.networkSecret == nil
+            ? "Stream Deck plugin not connected (listening on 127.0.0.1:\(port))"
+            : "Stream Deck plugin not connected (listening on port \(port), on this Mac and the network)"
     }
 
     private var stripText: String {
