@@ -72,12 +72,13 @@ Since 0.2.0, the release adds a settings page in Options > AddOns, Edit Mode sup
 | `StripKit`      | Locates, samples and decodes the strip, reads count digits, and maps slots to keys. Uses no AppKit.                      |
 | `CascBridge`    | CascLib plus a small C bridge for opening the WoW install's storage.                                                     |
 | `IconKit`       | Finds the WoW install, reads icon files by FileDataID, decodes BLP textures, and caches them as PNGs.                    |
-| `DeckLink`      | The plugin protocol messages, the WebSocket server the plugin connects to (SwiftNIO), and what each key shows.           |
+| `DeckLink`      | The plugin protocol messages, the WebSocket server the plugin connects to (SwiftNIO), the network-mode secret, and what each key shows. |
 | `DeckKit`       | Renders Stream Deck key images on macOS (CoreGraphics and CoreText).                                                     |
 | `DeckCairo`     | Renders the same key images on Linux (Cairo). Built on Linux only.                                                       |
 | `X11Capture`    | Finds and captures WoW's window on Linux (X11 and XWayland, libxcb with MIT-SHM). Built on Linux only.                   |
 | `UInputKeys`    | Sends the bindings to WoW on Linux through a /dev/uinput virtual keyboard. Built on Linux only.                          |
 | `AvahiAdvertiser` | Advertises the Linux helper over mDNS (Avahi) in network mode. Built on Linux only.                                    |
+| `BonjourAdvertiser` | Advertises the macOS helper over mDNS (Bonjour) in network mode. Built on macOS only.                                |
 | `WoWBarsHelper` | The app: window capture, key sending, and the settings window. It can sit in the Dock or the menu bar.                   |
 | `WoWBarsLinux`  | The headless Linux helper, `wowbars-helper`. It joins the Linux modules above. Built on Linux only.                      |
 

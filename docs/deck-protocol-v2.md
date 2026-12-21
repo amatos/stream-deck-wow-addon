@@ -1,7 +1,7 @@
 # Helper ↔ Stream Deck plugin protocol — version 2
 
 > [!NOTE]
-> **Implemented** in the Linux helper (`wowbars-helper --network`) and the plugin. The macOS helper speaks version 2 on loopback but has no network mode yet. Tracking issue: [#25](https://github.com/amatos/stream-deck-wow-addon/issues/25).
+> **Implemented** in the Linux helper (`wowbars-helper --network`) and the plugin. The macOS helper has network mode too, but no switch for it in its window yet: turn it on with `defaults write cc.matos.streamdeck.wowbars.helper networkMode -bool true` and restart the helper. Tracking issue: [#25](https://github.com/amatos/stream-deck-wow-addon/issues/25).
 
 Version 2 lets a Stream Deck on another computer reach the helper over the local network. For example, WoW runs on Linux and the official Stream Deck app runs on macOS or Windows. Version 2 adds an opt-in network mode. The plugin finds helpers with mDNS (multicast DNS, name lookup without a DNS server). Both sides prove they know a shared secret. On one machine nothing changes. The slot and press messages are the same as in version 1, and loopback connections need no secret.
 
@@ -24,6 +24,7 @@ In network mode the helper advertises over mDNS / DNS-SD:
 | TXT | `v=2` |
 
 - On Linux the helper advertises through Avahi. Avahi is recommended but not required: without it the user types the host name or IP address.
+- On macOS the helper advertises through the system's mDNSResponder (Bonjour), so macOS asks the user for Local Network access. The app's Info.plist lists `_wowbars._tcp` under `NSBonjourServices` and says why it needs the network (`NSLocalNetworkUsageDescription`).
 - The plugin backend browses with its own small mDNS query code on top of `dns-packet`. It sends each query from a random UDP port, not 5353, once per network interface. mDNS responders answer such queries by unicast, straight back to that port (RFC 6762 §6.7). The questions also set the QU bit, which asks for unicast replies. The plugin never listens on port 5353, so Windows Firewall treats the replies as answers to the plugin's own query and lets them in. The property inspector can't use UDP, so the backend sends it the list of helpers it found.
 - The inspector shows three things: the helpers it found, as a list to click; a field for a host name or IP address; and the secret field. The host field is needed because mDNS doesn't cross subnets, and some networks block multicast.
 - The plugin keeps the chosen helper in its **global settings**, not per key. It stores names (the instance name, or the host as typed), never a resolved IP. It looks the name up again on every reconnect, so a new IP address from DHCP doesn't break the connection.
@@ -57,7 +58,7 @@ K = scrypt(password = normalised words, salt, N = 2^17, r = 8, p = 1, length = 3
 
 ### 3.4 Storage
 
-- **Helper:** the words, salt and `K` live in a file only the user can read (mode `0600`), or in the system keyring.
+- **Helper:** the words, salt and `K` live in a file only the user can read (mode `0600`), or in the system keyring. The Linux helper uses the file, `$XDG_CONFIG_HOME/wowbars-helper/secret`. The macOS helper uses the login keychain: a generic password with service `cc.matos.streamdeck.wowbars.helper` and account `network-secret`.
 - **Plugin:** the words live in the plugin's global settings. The Stream Deck app keeps them in plain text on disk, because plugins have no secrets API. The README must say this.
 
 ## 4. Handshake

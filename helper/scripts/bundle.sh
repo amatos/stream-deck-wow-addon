@@ -57,6 +57,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>15.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <!-- Network mode: shown in the Local Network permission prompt, and the service it advertises. -->
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>WoW Bars Helper lets a Stream Deck on another computer show and press your action bars.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_wowbars._tcp</string>
+    </array>
     <!-- Starts without a Dock icon; the app turns it on when "Show in: Dock" is chosen. -->
     <key>LSUIElement</key>
     <true/>
