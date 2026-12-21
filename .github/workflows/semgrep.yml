@@ -1,6 +1,6 @@
 name: Semgrep
 
-# Trial for issue #30: does Semgrep's Swift scan fit GitHub code scanning?
+# Runs alongside CodeQL, not as a required check: see #30 for why it does not replace CodeQL for Swift.
 
 on:
   push:
