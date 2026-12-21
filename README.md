@@ -4,14 +4,21 @@ Mirrors World of Warcraft action bars 1–5 on an Elgato Stream Deck and presses
 
 WoW addons cannot talk to other programs, so data moves through the screen and the keyboard:
 
-```
-                                         WoW Bars Helper (macOS or Linux)
- World of Warcraft                    (windows app coming eventually)             Stream Deck app
-┌──────────────────────┐   screen      ┌────────────────────────────┐  WebSocket  ┌─────────────────┐
-│ StreamDeckBars addon │──capture────▶ │ decode strip → render keys │───────────▶ │ WoW Bars plugin │
-│ draws a pixel strip  │               │ port 47811, this Mac or LAN│             │ (one key / slot)│
-│ + override keybinds  │ ◀──keypress── │ send slot's keybind to WoW │ ◀────────── │ key pressed     │
-└──────────────────────┘               └────────────────────────────┘             └─────────────────┘
+```mermaid
+flowchart LR
+    subgraph wow["World of Warcraft"]
+        addon["StreamDeckBars addon<br/>draws a pixel strip<br/>+ override keybinds"]
+    end
+    subgraph helper["WoW Bars Helper (macOS or Linux; Windows app coming eventually)"]
+        decode["decode strip → render keys<br/>port 47811, this Mac or LAN<br/>send slot's keybind to WoW"]
+    end
+    subgraph sd["Stream Deck app"]
+        plugin["WoW Bars plugin<br/>(one key / slot)"]
+    end
+    addon -- "screen capture" --> decode
+    decode -- "WebSocket: key images" --> plugin
+    plugin -- "WebSocket: key pressed" --> decode
+    decode -- "keypress" --> addon
 ```
 
 1. The **addon** reads bars 1–5 every frame and encodes their state into a tiny grid of coloured pixels (the _strip_) in the corner of the WoW window. It also binds each button to a fixed key combination on the numeric keypad.

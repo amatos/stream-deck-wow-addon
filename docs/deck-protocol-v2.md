@@ -65,17 +65,19 @@ K = scrypt(password = normalised words, salt, N = 2^17, r = 8, p = 1, length = 3
 
 All values below are base64 (RFC 4648, with padding). `HMAC` is HMAC-SHA256, a keyed hash that only a holder of the key can compute. `‖` is byte concatenation. Labels are ASCII bytes.
 
-```
-helper                                               plugin
-  │  hello  {version: 2, auth: "hmac-sha256",          │
-  │          salt, nonce: Nh}                  ───────▶ │
-  │                                                     │  K = scrypt(words, salt)
-  │ ◀───────  auth {nonce: Np, mac: Mc}                 │  Mc = HMAC(K, "wowbars-v2 client" ‖ Nh ‖ Np)
-  │  check Mc                                           │
-  │  welcome {mac: Ms}                         ───────▶ │  Ms = HMAC(K, "wowbars-v2 server" ‖ Nh ‖ Np)
-  │                                                     │  check Ms
-  │  both: S = HMAC(K, "wowbars-v2 session" ‖ Nh ‖ Np)  │
-  │  signed envelopes (§5) in both directions           │
+```mermaid
+sequenceDiagram
+    participant H as helper
+    participant P as plugin
+    H->>P: hello {version: 2, auth: "hmac-sha256", salt, nonce: Nh}
+    Note right of P: K = scrypt(words, salt)<br/>Mc = HMAC(K, "wowbars-v2 client" ‖ Nh ‖ Np)
+    P->>H: auth {nonce: Np, mac: Mc}
+    Note left of H: check Mc<br/>Ms = HMAC(K, "wowbars-v2 server" ‖ Nh ‖ Np)
+    H->>P: welcome {mac: Ms}
+    Note right of P: check Ms
+    Note over H,P: both: S = HMAC(K, "wowbars-v2 session" ‖ Nh ‖ Np)
+    H->>P: signed envelopes (§5)
+    P->>H: signed envelopes (§5)
 ```
 
 | Message | Direction | Fields |
