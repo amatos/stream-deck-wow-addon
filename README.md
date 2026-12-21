@@ -328,14 +328,14 @@ Outside macOS, the addon also binds NumLock to do nothing while its keybinds are
 WoW can run on one computer and the Stream Deck on another, for example WoW on Linux or on one Mac, and the Stream Deck app on another Mac. Both must be on the same network.
 
 1. Turn on network mode in the helper, on the computer that runs WoW:
-   - **macOS:** in the helper's window, turn on **Allow a Stream Deck on another computer**. The six-word secret appears below the switch, with a **Copy** button. macOS then asks: "Allow “WoW Bars Helper” to find devices on local networks?" Click **Allow**.
+   - **macOS:** in the helper's window, turn on **Allow a Stream Deck on another computer**. The six-word secret appears below the switch, with a **Copy** button. macOS then asks: "Allow “WoW Bars Helper” to find devices on local networks?" Click **Allow**. If the macOS firewall is on, macOS also asks, the first time a Stream Deck connects, whether "WoW Bars Helper.app" may accept incoming network connections. Click **Allow** there too.
    - **Linux:** start `wowbars-helper --network` and show the secret with `wowbars-helper secret`. See [docs/building-on-linux.md](docs/building-on-linux.md#a-stream-deck-on-another-computer).
 2. In the Stream Deck app, select any WoW Slot key. Under **Helper (all keys)**, choose the helper from the list. If it isn't listed, choose **Another computer, by name or address** and type its host name or IP address. If macOS asks to allow “Stream Deck” to find devices on local networks, click **Allow**.
 3. Type the helper's six-word secret. The status line says **Connected** when it works, or says what's wrong.
 
 The setting applies to every key. The plugin finds the helper again by name on every reconnect, so a new IP address doesn't break it.
 
-If you denied a Local Network prompt, turn access back on in System Settings > Privacy & Security > Local Network: for **WoW Bars Helper** on the Mac that runs WoW, or for **Stream Deck** on the Mac with the Stream Deck.
+If you denied a Local Network prompt, turn access back on in System Settings > Privacy & Security > Local Network: for **WoW Bars Helper** on the Mac that runs WoW, or for **Stream Deck** on the Mac with the Stream Deck. Without access for WoW Bars Helper, the helper isn't listed in the plugin, but typing its computer's name or IP address still works. If you denied the firewall prompt, change it in System Settings > Network > Firewall > Options.
 
 To replace the secret, click **New Secret…** in the helper's window on macOS, or run `wowbars-helper new-secret` on Linux. Stream Decks on other computers then disconnect until you type the new words.
 
