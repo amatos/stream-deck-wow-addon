@@ -84,7 +84,7 @@ var targets: [Target] = [
         // .pc files add -D_REENTRANT, which glibc ignores; SwiftPM drops it and warns
         // "prohibited flag(s)" (swiftlang/swift-package-manager#10604, fix proposed in #10609).
         .systemLibrary(name: "CAvahi", pkgConfig: "avahi-client", providers: [.apt(["libavahi-client-dev"])]),
-        .target(name: "AvahiAdvertiser", dependencies: ["CAvahi"]),
+        .target(name: "AvahiAdvertiser", dependencies: ["CAvahi", "DeckLink"]),
         .testTarget(name: "AvahiAdvertiserTests", dependencies: ["AvahiAdvertiser"]),
         // The Linux helper: headless, run from a terminal or as a systemd user service.
         .executableTarget(
@@ -102,14 +102,18 @@ var targets: [Target] = [
     products += [
         .executable(name: "WoWBarsHelper", targets: ["WoWBarsHelper"]),
         .library(name: "DeckKit", targets: ["DeckKit"]),
+        .library(name: "BonjourAdvertiser", targets: ["BonjourAdvertiser"]),
     ]
     targets += [
         // Stream Deck key images, drawn with CoreGraphics and CoreText.
         .target(name: "DeckKit", dependencies: ["DeckLink"]),
+        // Advertises the helper over mDNS (Bonjour) in network mode.
+        .target(name: "BonjourAdvertiser", dependencies: ["DeckLink"]),
+        .testTarget(name: "BonjourAdvertiserTests", dependencies: ["BonjourAdvertiser", "DeckLink"]),
         // The macOS app: capture, settings window, Dock / menu bar presentation.
         .executableTarget(
             name: "WoWBarsHelper",
-            dependencies: ["StripKit", "IconKit", "DeckKit", "DeckLink"],
+            dependencies: ["StripKit", "IconKit", "DeckKit", "DeckLink", "BonjourAdvertiser"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(name: "DeckKitTests", dependencies: ["DeckKit", "DeckLink", "StripKit"]),

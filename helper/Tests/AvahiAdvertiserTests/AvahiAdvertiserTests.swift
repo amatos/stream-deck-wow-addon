@@ -21,24 +21,6 @@ final class Notices: @unchecked Sendable {
     }
 }
 
-@Suite struct InstanceNameTests {
-    @Test func namesTheHost() {
-        #expect(AvahiAdvertiser.instanceName(host: "deck-pc") == "WoW Bars Helper on deck-pc")
-    }
-
-    @Test func usesTheComputersNameWithoutADomain() throws {
-        let name = try #require(AvahiAdvertiser.hostName())
-        #expect(!name.isEmpty && !name.contains("."))
-    }
-
-    @Test func fitsADNSLabelWithoutSplittingCharacters() {
-        let long = AvahiAdvertiser.instanceName(host: String(repeating: "é", count: 40))
-        #expect(long.utf8.count <= 63)
-        #expect(long.utf8.count >= 62)
-        #expect(long.hasSuffix("é"))
-    }
-}
-
 /// Needs a running Avahi daemon; skipped without one (as in CI's container).
 @Suite(
     .serialized,

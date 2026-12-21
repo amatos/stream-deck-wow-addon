@@ -33,12 +33,13 @@ addon-install:
 HELPER_TEST_BINS = helper/.build/debug/StripKitTests.xctest/Contents/MacOS/StripKitTests \
 	-object helper/.build/debug/IconKitTests.xctest/Contents/MacOS/IconKitTests \
 	-object helper/.build/debug/DeckKitTests.xctest/Contents/MacOS/DeckKitTests \
-	-object helper/.build/debug/DeckLinkTests.xctest/Contents/MacOS/DeckLinkTests
+	-object helper/.build/debug/DeckLinkTests.xctest/Contents/MacOS/DeckLinkTests \
+	-object helper/.build/debug/BonjourAdvertiserTests.xctest/Contents/MacOS/BonjourAdvertiserTests
 
 HELPER_COV_REPORT = xcrun llvm-cov report $(HELPER_TEST_BINS) -instr-profile helper/.build/debug/codecov/default.profdata \
 	-ignore-filename-regex '(Tests|WoWBarsHelper|Vendor|\.build)/'
 
-# Runs the helper's tests and reports StripKit, IconKit, DeckKit and DeckLink line coverage.
+# Runs the helper's tests and reports StripKit, IconKit, DeckKit, DeckLink and BonjourAdvertiser line coverage.
 helper-test:
 	cd helper && swift test --enable-code-coverage
 	$(HELPER_COV_REPORT)

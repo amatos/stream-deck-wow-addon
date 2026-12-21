@@ -1,8 +1,10 @@
 import AppKit
 import ApplicationServices
+import BonjourAdvertiser
 import Combine
 import DeckLink
 import StripKit
+import os
 
 /// Where the app shows itself. Stored in user defaults.
 enum Presentation: String, CaseIterable, Identifiable {
@@ -40,6 +42,33 @@ enum Permissions {
     }
 }
 
+/// "Allow a Stream Deck on another computer" (docs/deck-protocol-v2.md §1). The window has no
+/// switch for it yet; turn it on with
+/// `defaults write cc.matos.streamdeck.wowbars.helper networkMode -bool true` and restart.
+enum NetworkMode {
+    static let defaultsKey = "networkMode"
+    static let log = Logger(subsystem: "cc.matos.streamdeck.wowbars.helper", category: "deck")
+
+    /// The secret if network mode is on: the one in the keychain, or a new one, saved first.
+    /// Nil if network mode is off, or if the keychain can't be used (then loopback only).
+    static func secret() -> DeckSecret? {
+        guard UserDefaults.standard.bool(forKey: defaultsKey) else { return nil }
+        do {
+            if let secret = try DeckSecret.loadFromKeychain() { return secret }
+            let secret = try DeckSecret.generate()
+            try secret.saveToKeychain()
+            return secret
+        } catch {
+            log.error("Network mode is off: can't read or create the secret in the keychain: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+
+    static func notice(_ text: String) {
+        log.notice("\(text, privacy: .public)")
+    }
+}
+
 /// State shown in the window. Main thread only.
 final class Model: ObservableObject {
     @Published var snapshot = CaptureSnapshot() {
@@ -52,7 +81,9 @@ final class Model: ObservableObject {
         didSet { deckFeed.update(snapshot: snapshot, icons: icons) }
     }
     @Published var deckClients = 0
-    let deckServer = DeckServer()
+    let deckServer: DeckServer
+    /// Advertises the helper over mDNS in network mode.
+    let advertiser: BonjourAdvertiser?
     lazy var deckFeed = DeckFeed(server: deckServer)
     let iconLoader = IconLoader()
     @Published var screenRecording = Permissions.screenRecording
@@ -70,11 +101,20 @@ final class Model: ObservableObject {
     let keySender = KeySender()
     private var timer: Timer?
 
+    init() {
+        let secret = NetworkMode.secret()
+        deckServer = DeckServer(host: secret == nil ? "127.0.0.1" : DeckServer.anyAddress, secret: secret)
+        advertiser = secret == nil ? nil : BonjourAdvertiser(port: DeckMessage.defaultPort)
+    }
+
     /// Starts the Stream Deck server; plugin key presses go to WoW without activating it.
     func startDeck() {
         deckServer.onPress = { [weak self] slot in self?.keySender.press(slot: slot, activate: false) }
         deckServer.onClientsChanged = { [weak self] in self?.deckClients = $0 }
+        deckServer.onNotice = { NetworkMode.notice($0) }
         deckServer.start()
+        advertiser?.onNotice = { NetworkMode.notice($0) }
+        advertiser?.start()
         deckFeed.update(snapshot: snapshot, icons: icons)
     }
 

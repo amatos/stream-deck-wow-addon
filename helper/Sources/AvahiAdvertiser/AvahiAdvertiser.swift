@@ -1,4 +1,5 @@
 import CAvahi
+import DeckLink
 import Foundation
 
 /// Advertises the helper on the local network over mDNS / DNS-SD, through the Avahi daemon
@@ -8,9 +9,6 @@ import Foundation
 /// and waits for it, and plugins can still connect by host name or IP address. Avahi's
 /// callbacks run on its own thread; `onNotice` is called there too.
 public final class AvahiAdvertiser: @unchecked Sendable {
-    public static let serviceType = "_wowbars._tcp"
-    public static let txt = ["v=2"]
-
     /// Messages for the user: where the helper is advertised, or why it isn't.
     public var onNotice: (@Sendable (String) -> Void)?
 
@@ -44,24 +42,6 @@ public final class AvahiAdvertiser: @unchecked Sendable {
         disconnect()
         avahi_threaded_poll_free(poll)
         self.poll = nil
-    }
-
-    /// The instance name for a host: "WoW Bars Helper on <host>", cut to the 63 bytes a DNS
-    /// label allows, without splitting a character.
-    static func instanceName(host: String) -> String {
-        var name = "WoW Bars Helper on \(host)"
-        while name.utf8.count > 63 { name.removeLast() }
-        return name
-    }
-
-    /// The computer's own name, without a domain. Avahi's host name can differ: after a clash
-    /// on the network it becomes "name-2" and so on, which the user wouldn't recognise.
-    static func hostName() -> String? {
-        var buffer = [CChar](repeating: 0, count: 256)
-        guard gethostname(&buffer, buffer.count - 1) == 0 else { return nil }
-        let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
-        let name = String(decoding: bytes, as: UTF8.self).split(separator: ".").first.map(String.init) ?? ""
-        return name.isEmpty ? nil : name
     }
 
     // MARK: Avahi callbacks (on Avahi's thread)
@@ -121,13 +101,13 @@ public final class AvahiAdvertiser: @unchecked Sendable {
             return
         }
         guard avahi_entry_group_is_empty(group) != 0 else { return }
-        let name = name ?? Self.instanceName(host: Self.hostName() ?? String(cString: avahi_client_get_host_name(client)))
+        let name = name ?? DeckService.instanceName(host: DeckService.hostName() ?? String(cString: avahi_client_get_host_name(client)))
         self.name = name
-        let txt = Self.txt.reversed().reduce(nil as UnsafeMutablePointer<AvahiStringList>?) { avahi_string_list_add($0, $1) }
+        let txt = DeckService.txt.reversed().reduce(nil as UnsafeMutablePointer<AvahiStringList>?) { avahi_string_list_add($0, $1) }
         defer { avahi_string_list_free(txt) }
         let error = avahi_entry_group_add_service_strlst(
             group, AvahiIfIndex(AVAHI_IF_UNSPEC), AvahiProtocol(AVAHI_PROTO_UNSPEC), AvahiPublishFlags(0),
-            name, Self.serviceType, nil, nil, port, txt)
+            name, DeckService.type, nil, nil, port, txt)
         if error == Int32(AVAHI_ERR_COLLISION) {
             rename(group)
         } else if error < 0 {
