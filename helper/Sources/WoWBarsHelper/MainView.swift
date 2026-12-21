@@ -107,13 +107,15 @@ struct MainView: View {
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 } else if !model.networkEnabled {
                     Text("Off: only the Stream Deck app on this Mac can connect.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 if let notice = model.deckNotice {
-                    Text(notice).font(.caption)
+                    // Wraps rather than truncating: the window is only as tall as it was made.
+                    Text(notice).font(.caption).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
