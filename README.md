@@ -27,13 +27,13 @@ flowchart LR
 
 ## Download
 
-Release 1.0.0 is published on the [GitHub releases page](https://github.com/amatos/stream-deck-wow-addon/releases/tag/v1.0.0). It has three files:
+Release 1.1.0 is published on the [GitHub releases page](https://github.com/amatos/stream-deck-wow-addon/releases/tag/v1.1.0). It has three files:
 
-- `StreamDeckBars-1.0.0.zip`: the addon. Unzip it into `Interface/AddOns`.
-- `cc.matos.streamdeck.wowbars-1.0.0.streamDeckPlugin`: the Stream Deck plugin. Double-click it to install it.
-- `WoW-Bars-Helper-1.0.0.zip`: the helper app. It's signed and notarized, so macOS opens it without a warning.
+- `StreamDeckBars-1.1.0.zip`: the addon. Unzip it into `Interface/AddOns`.
+- `cc.matos.streamdeck.wowbars-1.1.0.streamDeckPlugin`: the Stream Deck plugin. Double-click it to install it.
+- `WoW-Bars-Helper-1.1.0.zip`: the macOS helper app. It's signed and notarized, so macOS opens it without a warning.
 
-Since 0.2.0, the release adds a settings page in Options > AddOns, Edit Mode support for moving the strip, a strip size setting for scaled (HiDPI) displays, helper messages that say why the strip can't be found, and a two-page Stream Deck XL profile for bars 2–5.
+Since 1.0.0, a Stream Deck can work with WoW on another computer: see [A Stream Deck on another computer](#a-stream-deck-on-another-computer). WoW can also run on Linux, with a helper you build from source: see [Building the helper on Linux](docs/building-on-linux.md).
 
 ## Repository layout
 
