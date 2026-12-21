@@ -57,10 +57,13 @@ helper-lint:
 # runs `make helper-app` with SIGN_IDENTITY from its Debug/Release build settings.
 SIGN_IDENTITY ?= Apple Development: Alberth Matos (9X3H5J6MYQ)
 
-helper-app:
-	SIGN_IDENTITY="$(SIGN_IDENTITY)" helper/scripts/bundle.sh
+# Local builds use their own bundle ID, so macOS keeps their permissions apart from
+# the release app's. Only dist-helper builds with RELEASE_ID.
+HELPER_ID = cc.matos.streamdeck.wowbars.helper.dev
+RELEASE_ID = cc.matos.streamdeck.wowbars.helper
 
-HELPER_ID = cc.matos.streamdeck.wowbars.helper
+helper-app:
+	SIGN_IDENTITY="$(SIGN_IDENTITY)" BUNDLE_ID="$(HELPER_ID)" helper/scripts/bundle.sh
 
 # Quits a running helper (waiting up to 5 s for it to exit), then launches the fresh build.
 helper-run: helper-app
@@ -167,7 +170,7 @@ dist-plugin: plugin-build
 # Signs with Developer ID and the hardened runtime, notarizes, staples, then zips with ditto
 # so the bundle's signature and extended attributes survive.
 dist-helper:
-	BUILD_DIR=build/dist HARDENED=1 SIGN_IDENTITY="$(DIST_IDENTITY)" \
+	BUILD_DIR=build/dist HARDENED=1 SIGN_IDENTITY="$(DIST_IDENTITY)" BUNDLE_ID="$(RELEASE_ID)" \
 		helper/scripts/bundle.sh
 	codesign --verify --strict --deep "$(DIST_APP)"
 ifeq ($(NOTARIZE),1)
