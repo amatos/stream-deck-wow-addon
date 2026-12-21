@@ -79,6 +79,7 @@ Since 0.2.0, the release adds a settings page in Options > AddOns, Edit Mode sup
 | `UInputKeys`    | Sends the bindings to WoW on Linux through a /dev/uinput virtual keyboard. Built on Linux only.                          |
 | `AvahiAdvertiser` | Advertises the Linux helper over mDNS (Avahi) in network mode. Built on Linux only.                                    |
 | `BonjourAdvertiser` | Advertises the macOS helper over mDNS (Bonjour) in network mode. Built on macOS only.                                |
+| `HelperNetwork`  | Serves the plugin on this Mac or the network, switching while the app runs, and keeps network mode's setting and secret. Built on macOS only. |
 | `WoWBarsHelper` | The app: window capture, key sending, and the settings window. It can sit in the Dock or the menu bar.                   |
 | `WoWBarsLinux`  | The headless Linux helper, `wowbars-helper`. It joins the Linux modules above. Built on Linux only.                      |
 

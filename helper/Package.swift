@@ -110,10 +110,13 @@ var targets: [Target] = [
         // Advertises the helper over mDNS (Bonjour) in network mode.
         .target(name: "BonjourAdvertiser", dependencies: ["DeckLink"]),
         .testTarget(name: "BonjourAdvertiserTests", dependencies: ["BonjourAdvertiser", "DeckLink"]),
+        // Serves the plugin on this computer or the network, and the network-mode settings.
+        .target(name: "HelperNetwork", dependencies: ["DeckLink", "BonjourAdvertiser"]),
+        .testTarget(name: "HelperNetworkTests", dependencies: ["HelperNetwork", "DeckLink"]),
         // The macOS app: capture, settings window, Dock / menu bar presentation.
         .executableTarget(
             name: "WoWBarsHelper",
-            dependencies: ["StripKit", "IconKit", "DeckKit", "DeckLink", "BonjourAdvertiser"],
+            dependencies: ["StripKit", "IconKit", "DeckKit", "DeckLink", "HelperNetwork"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(name: "DeckKitTests", dependencies: ["DeckKit", "DeckLink", "StripKit"]),

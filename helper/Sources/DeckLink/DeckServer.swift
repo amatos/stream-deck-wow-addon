@@ -30,7 +30,8 @@ public final class DeckServer: @unchecked Sendable {
     /// Listen on every interface, IPv6 and IPv4, for network mode.
     public static let anyAddress = "::"
 
-    let host: String
+    /// The address it listens on.
+    public let host: String
     let port: Int
     private let secret: DeckSecret?
     private let key: SymmetricKey?

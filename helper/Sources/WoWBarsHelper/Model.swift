@@ -1,8 +1,8 @@
 import AppKit
 import ApplicationServices
-import BonjourAdvertiser
 import Combine
 import DeckLink
+import HelperNetwork
 import StripKit
 import os
 
@@ -42,32 +42,8 @@ enum Permissions {
     }
 }
 
-/// "Allow a Stream Deck on another computer" (docs/deck-protocol-v2.md §1). The window has no
-/// switch for it yet; turn it on with
-/// `defaults write cc.matos.streamdeck.wowbars.helper networkMode -bool true` and restart.
-enum NetworkMode {
-    static let defaultsKey = "networkMode"
-    static let log = Logger(subsystem: "cc.matos.streamdeck.wowbars.helper", category: "deck")
-
-    /// The secret if network mode is on: the one in the keychain, or a new one, saved first.
-    /// Nil if network mode is off, or if the keychain can't be used (then loopback only).
-    static func secret() -> DeckSecret? {
-        guard UserDefaults.standard.bool(forKey: defaultsKey) else { return nil }
-        do {
-            if let secret = try DeckSecret.loadFromKeychain() { return secret }
-            let secret = try DeckSecret.generate()
-            try secret.saveToKeychain()
-            return secret
-        } catch {
-            log.error("Network mode is off: can't read or create the secret in the keychain: \(String(describing: error), privacy: .public)")
-            return nil
-        }
-    }
-
-    static func notice(_ text: String) {
-        log.notice("\(text, privacy: .public)")
-    }
-}
+/// Messages from the Stream Deck server and the mDNS advertiser also go to the unified log.
+private let deckLog = Logger(subsystem: "cc.matos.streamdeck.wowbars.helper", category: "deck")
 
 /// State shown in the window. Main thread only.
 final class Model: ObservableObject {
@@ -81,10 +57,17 @@ final class Model: ObservableObject {
         didSet { deckFeed.update(snapshot: snapshot, icons: icons) }
     }
     @Published var deckClients = 0
-    let deckServer: DeckServer
-    /// Advertises the helper over mDNS in network mode.
-    let advertiser: BonjourAdvertiser?
-    lazy var deckFeed = DeckFeed(server: deckServer)
+    let deckHost = DeckHost()
+    lazy var deckFeed = DeckFeed(host: deckHost)
+    let network = NetworkSettings()
+    /// "Allow a Stream Deck on another computer", as the switch shows it.
+    @Published private(set) var networkEnabled = false
+    /// The secret's words while network mode is on.
+    @Published private(set) var networkSecret: String?
+    /// True while the secret is read or created.
+    @Published private(set) var networkBusy = false
+    /// The latest message from the server or the advertiser.
+    @Published private(set) var deckNotice: String?
     let iconLoader = IconLoader()
     @Published var screenRecording = Permissions.screenRecording
     @Published var accessibility = Permissions.accessibility
@@ -101,21 +84,70 @@ final class Model: ObservableObject {
     let keySender = KeySender()
     private var timer: Timer?
 
-    init() {
-        let secret = NetworkMode.secret()
-        deckServer = DeckServer(host: secret == nil ? "127.0.0.1" : DeckServer.anyAddress, secret: secret)
-        advertiser = secret == nil ? nil : BonjourAdvertiser(port: DeckMessage.defaultPort)
-    }
-
     /// Starts the Stream Deck server; plugin key presses go to WoW without activating it.
     func startDeck() {
-        deckServer.onPress = { [weak self] slot in self?.keySender.press(slot: slot, activate: false) }
-        deckServer.onClientsChanged = { [weak self] in self?.deckClients = $0 }
-        deckServer.onNotice = { NetworkMode.notice($0) }
-        deckServer.start()
-        advertiser?.onNotice = { NetworkMode.notice($0) }
-        advertiser?.start()
+        deckHost.onPress = { [weak self] slot in self?.keySender.press(slot: slot, activate: false) }
+        deckHost.onClientsChanged = { [weak self] in self?.deckClients = $0 }
+        deckHost.onNotice = { [weak self] text in
+            deckLog.notice("\(text, privacy: .public)")
+            self?.deckNotice = text
+        }
+        applyNetwork(network.enabled, newSecret: false)
         deckFeed.update(snapshot: snapshot, icons: icons)
+    }
+
+    /// Turns network mode on or off, from the switch.
+    func setNetwork(_ on: Bool) {
+        guard !networkBusy, on != networkEnabled else { return }
+        applyNetwork(on, newSecret: false)
+    }
+
+    /// Replaces the secret. Paired plugins disconnect until they have the new words.
+    func replaceSecret() {
+        guard !networkBusy, networkEnabled else { return }
+        applyNetwork(true, newSecret: true)
+    }
+
+    /// Serves this computer only, or also the network with the secret, read or created off the
+    /// main thread because creating one takes a noticeable fraction of a second.
+    private func applyNetwork(_ on: Bool, newSecret: Bool) {
+        deckNotice = nil
+        guard on else {
+            network.enabled = false
+            networkEnabled = false
+            networkSecret = nil
+            deckHost.start(secret: nil)
+            return
+        }
+        networkEnabled = true
+        networkBusy = true
+        let settings = network
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { newSecret ? try settings.newSecret() : try settings.secret() }
+            DispatchQueue.main.async { [weak self] in
+                self?.networkApplied(result, newSecret: newSecret)
+            }
+        }
+    }
+
+    private func networkApplied(_ result: Result<DeckSecret, Error>, newSecret: Bool) {
+        networkBusy = false
+        switch result {
+        case .success(let secret):
+            network.enabled = true
+            networkSecret = secret.words
+            deckHost.start(secret: secret)
+        case .failure(let error) where newSecret:
+            // The old secret still works: keep serving with it.
+            deckNotice = "Couldn't replace the secret in the keychain: \(error)"
+        case .failure(let error):
+            // Stays on in user defaults, so the next launch tries again.
+            networkEnabled = false
+            networkSecret = nil
+            deckHost.start(secret: nil)
+            deckNotice = "Can't let other computers connect: couldn't read or create the secret in the keychain (\(error))."
+            deckLog.error("\(self.deckNotice ?? "", privacy: .public)")
+        }
     }
 
     func startIcons() {
