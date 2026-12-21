@@ -1,15 +1,15 @@
 # Stream Deck Bars for World of Warcraft
 
-Mirrors World of Warcraft action bars 1–5 on an Elgato Stream Deck (macOS only) and presses them in game. Each Stream Deck key shows a live action button, with its icon, usability, not-enough-mana tint, proc glow and item count, and pressing the key fires that button in WoW.
+Mirrors World of Warcraft action bars 1–5 on an Elgato Stream Deck and presses them in game. The Stream Deck app runs on macOS. WoW can run on the same Mac, on another Mac, or on Linux with the [Linux helper](docs/building-on-linux.md). Each Stream Deck key shows a live action button, with its icon, usability, not-enough-mana tint, proc glow and item count, and pressing the key fires that button in WoW.
 
 WoW addons cannot talk to other programs, so data moves through the screen and the keyboard:
 
 ```
-                                         WoW Bars Helper (macOS app)
+                                         WoW Bars Helper (macOS or Linux)
  World of Warcraft                    (windows app coming eventually)             Stream Deck app
 ┌──────────────────────┐   screen      ┌────────────────────────────┐  WebSocket  ┌─────────────────┐
 │ StreamDeckBars addon │──capture────▶ │ decode strip → render keys │───────────▶ │ WoW Bars plugin │
-│ draws a pixel strip  │               │ ws://127.0.0.1:47811       │             │ (one key / slot)│
+│ draws a pixel strip  │               │ port 47811, this Mac or LAN│             │ (one key / slot)│
 │ + override keybinds  │ ◀──keypress── │ send slot's keybind to WoW │ ◀────────── │ key pressed     │
 └──────────────────────┘               └────────────────────────────┘             └─────────────────┘
 ```
@@ -325,13 +325,21 @@ Outside macOS, the addon also binds NumLock to do nothing while its keybinds are
 
 ### A Stream Deck on another computer
 
-WoW can run on one computer and the Stream Deck on another, for example WoW on Linux and the Stream Deck app on a Mac. Both must be on the same network.
+WoW can run on one computer and the Stream Deck on another, for example WoW on Linux or on one Mac, and the Stream Deck app on another Mac. Both must be on the same network.
 
-1. Run the helper in network mode. On Linux, start `wowbars-helper --network` and show the secret with `wowbars-helper secret`. See [docs/building-on-linux.md](docs/building-on-linux.md#a-stream-deck-on-another-computer).
-2. In the Stream Deck app, select any WoW Slot key. Under **Helper (all keys)**, choose the helper from the list. If it isn't listed, choose **Another computer, by name or address** and type its host name or IP address.
+1. Turn on network mode in the helper, on the computer that runs WoW:
+   - **macOS:** in the helper's window, turn on **Allow a Stream Deck on another computer**. The six-word secret appears below the switch, with a **Copy** button. When macOS asks whether WoW Bars Helper may find and connect to devices on your local network, allow it.
+   - **Linux:** start `wowbars-helper --network` and show the secret with `wowbars-helper secret`. See [docs/building-on-linux.md](docs/building-on-linux.md#a-stream-deck-on-another-computer).
+2. In the Stream Deck app, select any WoW Slot key. Under **Helper (all keys)**, choose the helper from the list. If it isn't listed, choose **Another computer, by name or address** and type its host name or IP address. When macOS asks whether Stream Deck may find and connect to devices on your local network, allow it.
 3. Type the helper's six-word secret. The status line says **Connected** when it works, or says what's wrong.
 
 The setting applies to every key. The plugin finds the helper again by name on every reconnect, so a new IP address doesn't break it.
+
+If you denied a Local Network prompt, turn access back on in System Settings > Privacy & Security > Local Network: for **WoW Bars Helper** on the Mac that runs WoW, or for **Stream Deck** on the Mac with the Stream Deck.
+
+To replace the secret, click **New Secret…** in the helper's window on macOS, or run `wowbars-helper new-secret` on Linux. Stream Decks on other computers then disconnect until you type the new words.
+
+The helper keeps the secret in your login keychain on macOS (an item named "WoW Bars Helper network secret"), and in `~/.config/wowbars-helper/secret`, readable only by you, on Linux.
 
 > [!WARNING]
 > The Stream Deck app stores the secret in plain text in its settings on disk. Plugins have no way to store secrets safely.
