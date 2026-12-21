@@ -4,7 +4,7 @@ name: Semgrep
 
 on:
   push:
-    branches: [main]
+    branches: [main, ci/semgrep-sarif] # TEMP: one full scan for #30; revert before merge
   pull_request:
   workflow_dispatch:
 
