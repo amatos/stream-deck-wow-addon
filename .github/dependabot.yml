@@ -4,6 +4,8 @@ updates:
     directory: /plugin
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       # One PR for all dev tooling; runtime dependencies (@elgato/streamdeck, ws) get their own.
       dev-dependencies:
@@ -19,6 +21,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
