@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { barOptionsHTML, bindInspector, buttonOptionsHTML, connect, type SelectLike } from "../src/inspector";
+import {
+	barOptionsHTML,
+	bindConnection,
+	bindInspector,
+	buttonOptionsHTML,
+	connect,
+	type ElementLike,
+	helperOptionsHTML,
+	type InputLike,
+	type SelectLike,
+} from "../src/inspector";
 import { normaliseSettings } from "../src/slots";
 
 class FakeSelect implements SelectLike {
@@ -17,6 +27,34 @@ class FakeSelect implements SelectLike {
 	get options(): string[] {
 		return [...this.innerHTML.matchAll(/value="([^"]*)"/g)].map((m) => m[1]!);
 	}
+}
+
+class FakeInput implements InputLike {
+	value = "";
+	private listener?: () => void;
+	addEventListener(_type: "change", listener: () => void): void {
+		this.listener = listener;
+	}
+	type(value: string): void {
+		this.value = value;
+		this.listener?.();
+	}
+}
+
+class FakeElement implements ElementLike {
+	hidden = false;
+	textContent: string | null = null;
+}
+
+function connectionElements() {
+	return {
+		helper: new FakeSelect(),
+		host: new FakeInput(),
+		hostRow: new FakeElement(),
+		secret: new FakeInput(),
+		secretRow: new FakeElement(),
+		status: new FakeElement(),
+	};
 }
 
 describe("normaliseSettings", () => {
@@ -126,6 +164,72 @@ describe("bindInspector", () => {
 	});
 });
 
+describe("helper options", () => {
+	it("lists this computer, the helpers found and a typed address, escaping names", () => {
+		const html = helperOptionsHTML(["A <b>"], "Gone");
+		expect(html).toContain('<option value="">This computer</option>');
+		expect(html).toContain("A &#60;b&#62;");
+		expect(html).toContain("Gone (not found)");
+		expect(html).toContain('value="address"');
+	});
+});
+
+describe("bindConnection", () => {
+	function setup() {
+		const els = connectionElements();
+		const save = vi.fn();
+		const ui = bindConnection(els, save);
+		return { els, save, ui };
+	}
+
+	it("starts on this computer, with no address or secret to fill in", () => {
+		const { els } = setup();
+		expect(els.helper.value).toBe("");
+		expect(els.hostRow.hidden).toBe(true);
+		expect(els.secretRow.hidden).toBe(true);
+	});
+
+	it("chooses a found helper and asks for its secret", () => {
+		const { els, save, ui } = setup();
+		ui.showHelpers(["WoW Bars Helper on attic"]);
+		els.helper.choose("found:WoW Bars Helper on attic");
+		expect(save).toHaveBeenLastCalledWith({ instance: "WoW Bars Helper on attic" });
+		expect(els.secretRow.hidden).toBe(false);
+		expect(els.hostRow.hidden).toBe(true);
+		els.secret.type(" Abacus bagel ");
+		expect(save).toHaveBeenLastCalledWith({ instance: "WoW Bars Helper on attic", secret: "Abacus bagel" });
+	});
+
+	it("takes a typed address", () => {
+		const { els, save } = setup();
+		els.helper.choose("address");
+		expect(els.hostRow.hidden).toBe(false);
+		expect(save).toHaveBeenLastCalledWith({});
+		els.host.type("deck-pc");
+		expect(save).toHaveBeenLastCalledWith({ host: "deck-pc" });
+		els.helper.choose("");
+		expect(save).toHaveBeenLastCalledWith({});
+		expect(els.hostRow.hidden).toBe(true);
+	});
+
+	it("shows stored settings, including a helper that isn't found now", () => {
+		const { els, ui } = setup();
+		ui.showSettings({ instance: "WoW Bars Helper on attic", secret: "words" });
+		expect(els.helper.value).toBe("found:WoW Bars Helper on attic");
+		expect(els.helper.innerHTML).toContain("(not found)");
+		expect(els.secret.value).toBe("words");
+		ui.showSettings({ host: "deck-pc" });
+		expect(els.helper.value).toBe("address");
+		expect(els.host.value).toBe("deck-pc");
+	});
+
+	it("shows the status", () => {
+		const { els, ui } = setup();
+		ui.showStatus("wrong-secret");
+		expect(els.status.textContent).toContain("Wrong secret");
+	});
+});
+
 describe("connect", () => {
 	class FakeWS {
 		static last?: FakeWS;
@@ -141,9 +245,46 @@ describe("connect", () => {
 	}
 
 	function globals() {
-		const els: Record<string, FakeSelect> = { bar: new FakeSelect(), button: new FakeSelect() };
-		return { els, g: { document: { getElementById: (id: string) => els[id] }, WebSocket: FakeWS } };
+		const c = connectionElements();
+		const els = { bar: new FakeSelect(), button: new FakeSelect() };
+		const all: Record<string, unknown> = {
+			...els,
+			helper: c.helper,
+			host: c.host,
+			"host-row": c.hostRow,
+			secret: c.secret,
+			"secret-row": c.secretRow,
+			status: c.status,
+		};
+		return { els, c, g: { document: { getElementById: (id: string) => all[id] }, WebSocket: FakeWS } };
 	}
+
+	it("loads the global settings, asks the plugin for helpers and saves the connection", () => {
+		const { c, g } = globals();
+		connect(g, "1", "CTX", "reg", "{}", "{}");
+		const ws = FakeWS.last!;
+		ws.onopen!();
+		expect(ws.sent.slice(1)).toEqual([
+			{ event: "getGlobalSettings", context: "CTX" },
+			{
+				event: "sendToPlugin",
+				context: "CTX",
+				action: "cc.matos.streamdeck.wowbars.slot",
+				payload: { request: "helpers" },
+			},
+		]);
+		ws.onmessage!({ data: JSON.stringify({ event: "didReceiveGlobalSettings", payload: { settings: { host: "deck-pc" } } }) });
+		expect(c.host.value).toBe("deck-pc");
+		ws.onmessage!({
+			data: JSON.stringify({ event: "sendToPropertyInspector", payload: { helpers: ["attic", 5], status: "connected" } }),
+		});
+		expect(c.helper.options).toContain("found:attic");
+		expect(c.status.textContent).toBe("Connected");
+		ws.onmessage!({ data: JSON.stringify({ event: "sendToPropertyInspector", payload: { status: "bogus" } }) });
+		expect(c.status.textContent).toBe("Connected");
+		c.secret.type("words");
+		expect(ws.sent.at(-1)).toEqual({ event: "setGlobalSettings", context: "CTX", payload: { host: "deck-pc", secret: "words" } });
+	});
 
 	it("registers, shows settings and saves changes", () => {
 		const { els, g } = globals();
@@ -154,7 +295,7 @@ describe("connect", () => {
 		ws.onopen!();
 		expect(ws.sent[0]).toEqual({ event: "registerPropertyInspector", uuid: "CTX" });
 		els.button!.choose("7");
-		expect(ws.sent[1]).toEqual({ event: "setSettings", context: "CTX", payload: { bar: "2", button: "7" } });
+		expect(ws.sent.at(-1)).toEqual({ event: "setSettings", context: "CTX", payload: { bar: "2", button: "7" } });
 	});
 
 	it("follows settings pushed by Stream Deck and ignores junk", () => {

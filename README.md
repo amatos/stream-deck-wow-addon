@@ -42,7 +42,7 @@ Since 0.2.0, the release adds a settings page in Options > AddOns, Edit Mode sup
 | [`plugin/cc.matos.streamdeck.wowbars.sdPlugin/`](plugin/cc.matos.streamdeck.wowbars.sdPlugin) | The plugin bundle the Stream Deck app loads: manifest, images, property inspector, and built code in `bin/`.                     |
 | [`docs/strip-format.md`](docs/strip-format.md)                                                | Spec of the on-screen strip and the keybinds. It's the source of truth for both the addon and the helper.                        |
 | [`docs/deck-protocol.md`](docs/deck-protocol.md)                                              | Spec of the helper ↔ plugin WebSocket protocol.                                                                                  |
-| [`docs/deck-protocol-v2.md`](docs/deck-protocol-v2.md)                                        | Draft of protocol version 2: network mode, mDNS discovery and shared-secret authentication. Test vectors in `deck-protocol-vectors.json`. |
+| [`docs/deck-protocol-v2.md`](docs/deck-protocol-v2.md)                                        | Protocol version 2: network mode, mDNS discovery and shared-secret authentication. Test vectors in `deck-protocol-vectors.json`. |
 | [`docs/building-on-linux.md`](docs/building-on-linux.md)                                      | How to build and test the helper's cross-platform modules on Linux, with Nix or with the listed libraries.                                |
 | [`tools/`](tools)                                                                             | Scripts that generate the icons, test fixtures and Stream Deck profiles.                                                         |
 | [`.github/`](.github)                                                                         | CI workflow (`workflows/ci.yml`), Dependabot config and its auto-merge workflow.                                                 |
@@ -88,11 +88,14 @@ Extracted icons are cached in `~/Library/Caches/cc.matos.streamdeck.wowbars.help
 | File                                    | Role                                                                              |
 | --------------------------------------- | --------------------------------------------------------------------------------- |
 | `plugin.ts`                             | Entry point: registers the action and connects to the helper.                     |
-| `helper-client.ts`                      | WebSocket client. Reconnects every 2 s while the helper is unavailable.           |
+| `helper-client.ts`                      | WebSocket client. Authenticates with the secret, and reconnects every 2 s.        |
 | `protocol.ts`                           | Message parsing and serialisation.                                                |
 | `actions/slot.ts`, `slot-controller.ts` | The **WoW Slot** action. Each key mirrors one bar/button.                         |
 | `slots.ts`                              | Converts bar/button settings to strip slots.                                      |
 | `inspector.ts`, `inspector-entry.ts`    | The property inspector (choose a bar and button), bundled into `ui/inspector.js`. |
+| `connection.ts`                         | Where the helper is (global settings), and status texts.                          |
+| `mdns.ts`                               | Finds helpers on the network over mDNS.                                           |
+| `auth.ts`                               | The secret's key, handshake MACs and signed messages.                             |
 
 ## Prerequisites
 
@@ -317,6 +320,19 @@ The same settings are also available as `/sdb` commands:
 Bars use keypad keys 1–9, 0, `/` and `*`, with Ctrl+Shift for bar 1, Ctrl for bar 2, Shift for bar 3 and no modifier for bar 4. Bar 5 uses Command on macOS and Alt+Ctrl elsewhere. Alt is never used on its own because it's WoW's self-cast modifier. The full table is in [docs/strip-format.md §9](docs/strip-format.md#9-keybinds).
 
 Outside macOS, the addon also binds NumLock to do nothing while its keybinds are on, and says so the first time. A helper may need to turn NumLock on to send keypad keys, and WoW binds NumLock to Toggle Autorun by default. To autorun, bind Toggle Autorun to another key in Options > Keybindings.
+
+### A Stream Deck on another computer
+
+WoW can run on one computer and the Stream Deck on another, for example WoW on Linux and the Stream Deck app on a Mac. Both must be on the same network.
+
+1. Run the helper in network mode. On Linux, start `wowbars-helper --network` and show the secret with `wowbars-helper secret`. See [docs/building-on-linux.md](docs/building-on-linux.md#a-stream-deck-on-another-computer).
+2. In the Stream Deck app, select any WoW Slot key. Under **Helper (all keys)**, choose the helper from the list. If it isn't listed, choose **Another computer, by name or address** and type its host name or IP address.
+3. Type the helper's six-word secret. The status line says **Connected** when it works, or says what's wrong.
+
+The setting applies to every key. The plugin finds the helper again by name on every reconnect, so a new IP address doesn't break it.
+
+> [!WARNING]
+> The Stream Deck app stores the secret in plain text in its settings on disk. Plugins have no way to store secrets safely.
 
 ### If the helper can't find the strip
 

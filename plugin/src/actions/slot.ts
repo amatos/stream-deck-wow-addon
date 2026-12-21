@@ -10,6 +10,9 @@ import {
 import type { KeyView, SlotController } from "../slot-controller";
 import type { SlotSettings } from "../slots";
 
+/** What the property inspector sent; its payload is any JSON. */
+type InspectorEvent = Parameters<NonNullable<SingletonAction<SlotSettings>["onSendToPlugin"]>>[0];
+
 type AnyActionEvent = { action: { id: string; isKey(): boolean } };
 
 function view(ev: AnyActionEvent): KeyView | undefined {
@@ -26,7 +29,10 @@ function view(ev: AnyActionEvent): KeyView | undefined {
 /** A key that mirrors one action-bar button and presses it in WoW. */
 @action({ UUID: "cc.matos.streamdeck.wowbars.slot" })
 export class SlotAction extends SingletonAction<SlotSettings> {
-	constructor(private readonly controller: SlotController) {
+	constructor(
+		private readonly controller: SlotController,
+		private readonly onInspectorMessage: (payload: unknown) => void,
+	) {
 		super();
 	}
 
@@ -42,6 +48,10 @@ export class SlotAction extends SingletonAction<SlotSettings> {
 	override onDidReceiveSettings(ev: DidReceiveSettingsEvent<SlotSettings>): void {
 		const v = view(ev);
 		if (v) this.controller.settingsChanged(v, ev.payload.settings);
+	}
+
+	override onSendToPlugin(ev: InspectorEvent): void {
+		this.onInspectorMessage(ev.payload);
 	}
 
 	override onKeyDown(ev: KeyDownEvent<SlotSettings>): void {

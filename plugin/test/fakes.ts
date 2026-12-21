@@ -28,6 +28,12 @@ export class FakeSocket implements Socket {
 		this.emit("open");
 	}
 
+	/** Opens, then greets as a helper on this computer does: no handshake. */
+	ready(version = 2): void {
+		this.open();
+		this.receive(version >= 2 ? { type: "hello", version, auth: "none" } : { type: "hello", version });
+	}
+
 	receive(message: unknown): void {
 		this.emit("message", Buffer.from(typeof message === "string" ? message : JSON.stringify(message)));
 	}
@@ -83,4 +89,9 @@ export class Harness {
 		this.timers = [];
 		for (const t of due) t.fn();
 	}
+}
+
+/** Lets pending promises (the client's asynchronous lookups) run. */
+export async function flush(): Promise<void> {
+	for (let i = 0; i < 10; i++) await Promise.resolve();
 }
